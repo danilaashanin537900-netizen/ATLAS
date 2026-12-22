@@ -1,0 +1,104 @@
+{
+  "source": "binance",
+  "quality": {
+    "BTCUSDT": {
+      "bars": 35040,
+      "funding": 1095,
+      "sha256": "13538a9a66d4805d794be3a1b3fb4c023cd6c19b376856860e65fb05eb77375a",
+      "rules": [
+        0.001,
+        0.001,
+        100,
+        100
+      ],
+      "gaps": 0,
+      "duplicates": 0
+    },
+    "ETHUSDT": {
+      "bars": 35040,
+      "funding": 1095,
+      "sha256": "93f04affd70d6a5e7f76283100d79ff78631eb026962384db2e2d16bcad7d048",
+      "rules": [
+        0.001,
+        0.001,
+        20,
+        1000
+      ],
+      "gaps": 0,
+      "duplicates": 0
+    },
+    "SOLUSDT": {
+      "bars": 35040,
+      "funding": 1095,
+      "sha256": "674af04e42ade5ecabe0a01dbf5258f8e1cb1d4da48b9285ce653a6111f7efa2",
+      "rules": [
+        0.01,
+        0.01,
+        5,
+        10000
+      ],
+      "gaps": 0,
+      "duplicates": 0
+    }
+  },
+  "fx": 100.0,
+  "primary": "base",
+  "trials": [
+    [
+      "flat",
+      1
+    ],
+    [
+      "hold",
+      1
+    ],
+    [
+      "base",
+      1
+    ],
+    [
+      "volume",
+      1
+    ],
+    [
+      "base",
+      2
+    ],
+    [
+      "volume",
+      2
+    ],
+    [
+      "trend",
+      1
+    ],
+    [
+      "trend",
+      2
+    ],
+    [
+      "funding",
+      1
+    ],
+    [
+      "funding",
+      2
+    ],
+    [
+      "volatility",
+      1
+    ],
+    [
+      "volatility",
+      2
+    ]
+  ],
+  "version": "E01.2",
+  "code": {
+    "market.py": "4d581bcf39e4857adc1963504ee6380d49e7914479686748e1907885661d8b7a",
+    "engine.py": "4ca93cb01aeaae35c35cff0a37f8e387b41c2b09046ba562a9ce148e1188baa1",
+    "e01.py": "e6f873e00262da77bb5ce68b2dfc19f55b58389cb551a6871c170149bc814f8b",
+    "archive.py": "0395340970f3b078028f4876e6f70fe80ee957866b41075fec16fadf1c1ce84d",
+    "vision.py": "0cd21ede5145feafc6ba2ace38a56a6faacd54b92f6cd16a301b56d5328993bf"
+  }
+}

@@ -45,6 +45,26 @@ def signal(history, volume_filter=False):
     return side, 1.5 * atr
 
 
+def filter_passes(variant, history, side):
+    last = history[-1]
+    if variant == "volume":
+        return last.volume > mean(b.volume for b in history[-21:-1])
+    if variant == "trend":
+        hours = [b.close for b in history if (b.t + STEP) % (4 * STEP) == 0]
+        return len(hours) >= 20 and side * (hours[-1] - mean(hours[-20:])) > 0
+    if variant == "funding":
+        rate = next(
+            (b.funding for b in reversed(history) if b.funding is not None), None
+        )
+        return rate is not None and side * rate <= 0
+    if variant == "volatility":
+        ranges = [(b.high - b.low) / b.open for b in history]
+        return len(ranges) >= 64 and mean(ranges[-16:]) <= mean(ranges[-64:])
+    if variant != "base":
+        raise ValueError(variant)
+    return True
+
+
 def exit_price(pos, bar):
     long = pos.qty > 0
     # Isolated 2x, simplified maintenance on current mark notional.
@@ -141,10 +161,13 @@ def simulate(series, rules, initial, variant="base", slip=SLIPPAGE):
                     continue
                 side, distance = 1, 0
             else:
-                setup = signal(rows[max(0, i - 21) : i], variant == "volume")
+                setup = signal(rows[max(0, i - 21) : i])
                 if not setup:
                     continue
                 side, distance = setup
+                if not filter_passes(variant, rows[max(0, i - 83) : i], side):
+                    log("reject", s, reason=variant, side=side, distance=distance)
+                    continue
             price = rows[i].open
             entry = price * (1 + side * (HALF_SPREAD + slip))
             step, minimum, notional, maximum = rules[s]

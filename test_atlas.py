@@ -211,3 +211,19 @@ class OkxTest(unittest.TestCase):
                 self.assertEqual(
                     check_okx.probe("BTCUSDT"), ["realized funding"] if offset else []
                 )
+
+
+class Filters(unittest.TestCase):
+    def test_closed_hours_and_funding(self):
+        from engine import filter_passes
+        rows = sample(82)
+        rows[79] = rows[79]._replace(close=101)
+        rows[80] = rows[80]._replace(close=98, funding=-.0001)
+        self.assertTrue(filter_passes("trend", rows, 1))
+        self.assertFalse(filter_passes("trend", rows, -1))
+        self.assertTrue(filter_passes("funding", rows, 1))
+        self.assertFalse(filter_passes("funding", rows, -1))
+        self.assertFalse(filter_passes("funding", rows[:79], 1))
+        self.assertFalse(filter_passes("volatility", rows[:63], 1))
+        rows[-1] = rows[-1]._replace(high=150)
+        self.assertFalse(filter_passes("volatility", rows, 1))

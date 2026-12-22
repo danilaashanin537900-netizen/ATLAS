@@ -9,6 +9,7 @@ from zipfile import BadZipFile
 from archive import read_asset
 from engine import SLIPPAGE, simulate
 from market import STEP, SYMBOLS, download, synthetic, validate
+from vision import history
 
 TRIALS = [
     ("flat", 1),
@@ -17,6 +18,11 @@ TRIALS = [
     ("volume", 1),
     ("base", 2),
     ("volume", 2),
+    *(
+        (name, multiplier)
+        for name in ("trend", "funding", "volatility")
+        for multiplier in (1, 2)
+    ),
 ]
 
 
@@ -49,7 +55,7 @@ def summary(events, metrics, fx):
 
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument("source", choices=["synthetic", "bybit"])
+    parser.add_argument("source", choices=["synthetic", "bybit", "binance"])
     parser.add_argument("--rub-per-usdt", type=float, required=True)
     parser.add_argument(
         "--final", action="store_true", help="Consume reserved 20 percent once"
@@ -70,6 +76,8 @@ def run():
         try:
             if args.archive:
                 rules[s], rows = read_asset(args.archive, s)
+            elif args.source == "binance":
+                rules[s], rows = history(s)
             else:
                 rules[s], rows = (download if args.source == "bybit" else synthetic)(s)
             validate(s, rules[s], rows)
@@ -107,10 +115,10 @@ def run():
         "fx": fx,
         "primary": "base",
         "trials": TRIALS,
-        "version": "E01.1",
+        "version": "E01.2",
         "code": {
             f: hashlib.sha256(Path(__file__).with_name(f).read_bytes()).hexdigest()
-            for f in ("market.py", "engine.py", "e01.py", "archive.py")
+            for f in ("market.py", "engine.py", "e01.py", "archive.py", "vision.py")
         },
     }
     signature = digest(protocol)
