@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from market import INTERVAL, STEP, SYMBOLS, Bar
 
-ROOT = "https://data.binance.vision/data/futures/um/monthly"
+ROOT = "https://data.binance.vision/data/futures/um"
 KINDS = ("klines", "markPriceKlines", "fundingRate")
 # Explicit E01 sizing assumptions, expressed in base currency and USDT.
 RULES = {
@@ -42,7 +42,12 @@ def month(args):
     directory.mkdir(parents=True, exist_ok=True)
     file = directory / filename
     checksum = file.with_suffix(".zip.CHECKSUM")
-    url = f"{ROOT}/{kind}/{symbol}/" + ("" if funding else "15m/") + filename
+    url = f"{ROOT}/monthly/{kind}/{symbol}/" + ("" if funding else "15m/") + filename
+    return kind, read_rows(file, checksum, url)
+
+
+def read_rows(file, checksum, url):
+    filename = file.name
     sums = checksum.read_bytes() if checksum.exists() else fetch(url + ".CHECKSUM")
     content = file.read_bytes() if file.exists() else fetch(url)
     if hashlib.sha256(content).hexdigest() != sums.decode().split()[0]:
@@ -54,7 +59,7 @@ def month(args):
         checksum.write_bytes(sums)
     with ZipFile(io.BytesIO(content)) as archive:
         raw = archive.read(filename.replace(".zip", ".csv")).decode()
-    return kind, list(csv.reader(raw.splitlines()))[1:]
+    return list(csv.reader(raw.splitlines()))[1:]
 
 
 def history(symbol, year=2025, last_month=12):
@@ -87,6 +92,24 @@ def history(symbol, year=2025, last_month=12):
                 if t in data[kind] or not start <= t < end:
                     raise ValueError(f"{symbol} {kind} duplicate or out of range {t}")
                 data[kind][t] = values
+    # Some monthly mark archives omit a day present in the official daily series.
+    marks = data["markPriceKlines"]
+    missing = set(range(start, end, STEP)) - marks.keys()
+    for day in sorted({datetime.fromtimestamp(t / 1000, UTC).date() for t in missing}):
+        filename = f"{symbol}-15m-{day.isoformat()}.zip"
+        file = Path("data/vision/markPriceKlines") / filename
+        url = f"{ROOT}/daily/markPriceKlines/{symbol}/15m/{filename}"
+        for row in read_rows(file, file.with_suffix(".zip.CHECKSUM"), url):
+            t = int(row[0])
+            prices = list(map(float, row[1:5]))
+            if (
+                datetime.fromtimestamp(t / 1000, UTC).date() != day
+                or int(row[6]) != t + STEP - 1
+            ):
+                raise ValueError(f"{symbol} invalid daily mark timestamp {t}")
+            if t in marks and marks[t] != prices:
+                raise ValueError(f"{symbol} conflicting daily mark {t}")
+            marks[t] = prices
     for kind, records in data.items():
         expected = set(range(start, end, INTERVAL if kind == "fundingRate" else STEP))
         if expected != set(records):

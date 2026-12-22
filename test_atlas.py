@@ -266,3 +266,20 @@ class CostFilter(unittest.TestCase):
         for side in (-1, 1):
             self.assertFalse(filter_passes("cost_gate", rows, side, 0.849))
             self.assertTrue(filter_passes("cost_gate", rows, side, 0.851))
+
+
+class TrainedSelector(unittest.TestCase):
+    def test_feature_clock_and_rejection(self):
+        rows = sample()
+        rows[21] = rows[21]._replace(open=107)
+        observations = []
+
+        def reject(side, relative_stop):
+            observations.append((side, relative_stop))
+            return False
+
+        events, metrics = replay(rows, selector=reject)
+        expected = signal(rows[:21])
+        self.assertEqual(observations[0], (expected[0], expected[1] / rows[20].close))
+        self.assertEqual(events[0]["reason"], "model")
+        self.assertEqual(metrics["net"], 0)
