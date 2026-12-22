@@ -83,7 +83,15 @@ def exit_price(pos, bar):
 
 
 def simulate(
-    series, rules, initial, variant="base", slip=SLIPPAGE, *, selector=None, max_bars=16
+    series,
+    rules,
+    initial,
+    variant="base",
+    slip=SLIPPAGE,
+    *,
+    selector=None,
+    max_bars=16,
+    entry_rule=None,
 ):
     if type(max_bars) is not int or max_bars <= 0:
         raise ValueError("max_bars must be a positive integer")
@@ -168,7 +176,10 @@ def simulate(
                     continue
                 side, distance = 1, 0
             else:
-                setup = signal(rows[max(0, i - 21) : i])
+                if entry_rule is None:
+                    setup = signal(rows[max(0, i - 21) : i])
+                else:
+                    setup = entry_rule(rows[max(0, i - 196) : i])
                 if not setup:
                     continue
                 side, distance = setup

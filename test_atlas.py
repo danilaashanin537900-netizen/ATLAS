@@ -296,3 +296,26 @@ class HoldingPeriod(unittest.TestCase):
         self.assertEqual(replay(rows)[0][-1]["reason"], "timeout")
         with self.assertRaises(ValueError):
             replay(rows, max_bars=0)
+
+
+class HourlyRules(unittest.TestCase):
+    def test_only_closed_hours_and_reentry(self):
+        from e05 import hourly
+
+        rows = sample(196)
+        rows[191] = rows[191]._replace(close=95, low=94)
+        rows[-1] = rows[-1]._replace(close=99.5)
+        self.assertEqual(hourly(rows, "range")[0], 1)
+        self.assertIsNone(hourly(rows[:-1], "range"))
+        self.assertIsNone(hourly(rows[1:] + [sample(197)[-1]], "range"))
+        rows[195] = rows[195]._replace(close=94, low=93)
+        self.assertIsNone(hourly(rows, "range"))
+
+    def test_trend_cross(self):
+        from e05 import hourly
+
+        rows = sample(196)
+        for i in range(112, 188):
+            rows[i] = rows[i]._replace(close=101)
+        rows[-1] = rows[-1]._replace(close=101)
+        self.assertEqual(hourly(rows, "pullback")[0], 1)
