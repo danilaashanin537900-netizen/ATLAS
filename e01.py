@@ -4,7 +4,9 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean
+from zipfile import BadZipFile
 
+from archive import read_asset
 from engine import SLIPPAGE, simulate
 from market import STEP, SYMBOLS, download, synthetic, validate
 
@@ -52,7 +54,12 @@ def run():
     parser.add_argument(
         "--final", action="store_true", help="Consume reserved 20 percent once"
     )
+    parser.add_argument(
+        "--archive", type=Path, help="Local Bybit E01 ZIP, offline only"
+    )
     args = parser.parse_args()
+    if args.archive and args.source != "bybit":
+        parser.error("--archive requires the bybit source")
     fx = args.rub_per_usdt
     if not 0 < fx < float("inf"):
         parser.error("Expected positive finite exchange rate")
@@ -61,9 +68,20 @@ def run():
     rules, data, quality = {}, {}, {}
     for s in SYMBOLS:
         try:
-            rules[s], rows = (download if args.source == "bybit" else synthetic)(s)
+            if args.archive:
+                rules[s], rows = read_asset(args.archive, s)
+            else:
+                rules[s], rows = (download if args.source == "bybit" else synthetic)(s)
             validate(s, rules[s], rows)
-        except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        except (
+            BadZipFile,
+            OverflowError,
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+        ) as exc:
             failure = {
                 "utc": datetime.now(UTC).isoformat(),
                 "symbol": s,
@@ -92,7 +110,7 @@ def run():
         "version": "E01.1",
         "code": {
             f: hashlib.sha256(Path(__file__).with_name(f).read_bytes()).hexdigest()
-            for f in ("market.py", "engine.py", "e01.py")
+            for f in ("market.py", "engine.py", "e01.py", "archive.py")
         },
     }
     signature = digest(protocol)

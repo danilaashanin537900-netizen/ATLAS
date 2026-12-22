@@ -150,3 +150,64 @@ class Experiment(unittest.TestCase):
         rows[22] = rows[22]._replace(funding=0.15, high=110, close=109)
         events, _ = replay(rows)
         self.assertIn("daily", [e.get("reason") for e in events])
+
+
+class ArchiveTest(unittest.TestCase):
+    def test_roundtrip(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from zipfile import ZipFile
+
+        from archive import export, read_asset
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.zip"
+            export(path, synthetic)
+            for s in SYMBOLS:
+                self.assertEqual(read_asset(path, s), synthetic(s))
+            with self.assertRaises(FileExistsError):
+                export(path, synthetic)
+            bad = path.with_name("bad.zip")
+            with ZipFile(path) as source, ZipFile(bad, "w") as dest:
+                for name in source.namelist():
+                    content = source.read(name)
+                    dest.writestr(name, b"[]" if name == "BTCUSDT.json" else content)
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                read_asset(bad, "BTCUSDT")
+
+    def test_no_partial_output(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from archive import export
+
+        def failed(symbol):
+            raise OSError("no connection")
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.zip"
+            with self.assertRaises(OSError):
+                export(path, failed)
+            self.assertFalse(path.exists())
+
+
+class OkxTest(unittest.TestCase):
+    def test_require_historical_funding(self):
+        from unittest.mock import patch
+
+        import check_okx
+
+        contract = {"instId": "BTC-USDT-SWAP", "ctType": "linear", "settleCcy": "USDT"}
+        candle = [[str(START), "1"]]
+        for offset in (0, STEP):
+            rate = {
+                **contract,
+                "fundingTime": str(START + offset),
+                "realizedRate": "0.0001",
+            }
+            with patch.object(
+                check_okx, "fetch", side_effect=[[contract], candle, candle, [rate]]
+            ):
+                self.assertEqual(
+                    check_okx.probe("BTCUSDT"), ["realized funding"] if offset else []
+                )
