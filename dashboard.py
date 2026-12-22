@@ -1,0 +1,55 @@
+"""Generate a portable read-only report. Verify every journal before display."""
+
+import gzip
+import json
+import math
+from pathlib import Path
+
+from e01 import digest
+
+REPORTS = Path("reports/2025")
+FIELDS = (
+    "bar_utc",
+    "kind",
+    "symbol",
+    "reason",
+    "net",
+    "fill",
+    "side",
+    "qty",
+    "fee",
+    "amount",
+    "risk",
+    "drawdown",
+)
+
+
+def collect():
+    protocol = json.loads((REPORTS / "protocol.json").read_text())
+    with gzip.open(REPORTS / "events.json.gz", "rt") as source:
+        journals = json.load(source)
+    periods = {}
+    for period in ("development", "validation", "final"):
+        report = json.loads((REPORTS / f"{period}.json").read_text())
+        if report["protocol"] != digest(protocol):
+            raise ValueError("Report/protocol mismatch")
+        periods[period] = report
+        for key, metrics in report["results"].items():
+            file = f"{period}-{key}"
+            journal = journals[file]
+            if digest(journal) != metrics["journal_sha256"]:
+                raise ValueError(f"Corrupt journal {file}")
+            total = sum(e["net"] for e in journal if e["kind"] == "exit")
+            if not math.isclose(total, metrics["net"], abs_tol=1e-8):
+                raise ValueError(f"Net reconciliation failed {file}")
+            metrics["events"] = [[e.get(k) for k in FIELDS] for e in journal]
+    return {"periods": periods, "fx": protocol["fx"], "quality": protocol["quality"]}
+
+
+if __name__ == "__main__":
+    data = json.dumps(collect(), separators=(",", ":"), allow_nan=False).replace(
+        "<", r"\u003c"
+    )
+    html = Path("panel.html").read_text().replace("ATLAS_REPORT_DATA", data)
+    Path("dist").mkdir(exist_ok=True)
+    Path("dist/index.html").write_text(html)

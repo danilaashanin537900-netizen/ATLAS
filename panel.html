@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ATLAS · Исследования</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e15;
+      --card: #131722;
+      --line: #262b39;
+      --gray: #9ca6bd;
+      --white: #f4f6ff;
+      --green: #57e4c1;
+      --red: #ff858d;
+      --violet: #b3a1ff;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--white);
+      font:
+        14px/1.5 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      background: #10131c;
+    }
+    .wrap {
+      width: min(1200px, 93%);
+      margin: auto;
+    }
+    .row,
+    nav,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .between {
+      justify-content: space-between;
+    }
+    header .wrap {
+      min-height: 74px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 20px;
+      letter-spacing: 3px;
+      font-weight: 800;
+    }
+    nav {
+      gap: 4px;
+    }
+    button,
+    select {
+      cursor: pointer;
+      background: #1a1f2c;
+      color: var(--white);
+      padding: 10px 14px;
+      border: 1px solid #303747;
+      border-radius: 9px;
+      font: inherit;
+      max-width: 100%;
+    }
+    button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    nav button {
+      background: none;
+      border: none;
+      color: var(--gray);
+      font-weight: 550;
+    }
+    button:hover:not(:disabled),
+    nav .on {
+      background: #242b3b;
+      color: white;
+    }
+    nav .on {
+      color: var(--green);
+    }
+    small,
+    .muted,
+    th,
+    footer {
+      color: var(--gray);
+      font-size: 13px;
+      font-weight: 400;
+    }
+    .badge {
+      color: var(--green);
+      font-size: 12px;
+      border: 1px solid #24463f;
+      background: #102b27;
+      padding: 5px 10px;
+      border-radius: 30px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(24px, 3vw, 32px);
+      letter-spacing: -0.9px;
+      line-height: 1.35;
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+    .title {
+      margin: 32px 0 23px;
+    }
+    .title p {
+      margin-top: 5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 21px;
+      min-width: 0;
+    }
+    .value {
+      font-size: clamp(23px, 2.4vw, 32px);
+      font-weight: 600;
+      letter-spacing: -0.8px;
+      margin: 6px 0;
+    }
+    .green {
+      color: var(--green);
+    }
+    .red {
+      color: var(--red);
+    }
+    .split {
+      grid-template-columns: 2.1fr 1fr;
+    }
+    .chart {
+      position: relative;
+      margin: 15px 0 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 265px;
+      touch-action: pan-y;
+    }
+    #tip {
+      position: absolute;
+      background: #222838;
+      border: 1px solid #495267;
+      padding: 9px 13px;
+      border-radius: 8px;
+      pointer-events: none;
+      top: 6px;
+    }
+    .item {
+      padding: 15px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .item:last-child {
+      border: 0;
+    }
+    .coin {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-weight: 700;
+      color: white;
+      margin-right: 10px;
+      background: #f29830;
+    }
+    .eth {
+      background: #617ee6;
+    }
+    .sol {
+      background: linear-gradient(145deg, #8c50ee, #14bbad);
+    }
+    .track {
+      margin-top: 10px;
+      height: 5px;
+      border-radius: 3px;
+      background: #262d3c;
+      overflow: hidden;
+    }
+    .track i {
+      height: 100%;
+      display: block;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      white-space: nowrap;
+      border-collapse: collapse;
+      text-align: right;
+    }
+    td,
+    th {
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+    th {
+      font-size: 12px;
+    }
+    tr:last-child td {
+      border: 0;
+    }
+    tbody tr:hover,
+    .selected {
+      background: #1b2130;
+    }
+    .link {
+      border: 0;
+      padding: 0;
+      background: none;
+      color: var(--violet);
+    }
+    footer {
+      margin: 24px 0 38px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .split {
+        grid-template-columns: 1fr;
+      }
+      .card {
+        padding: 16px;
+      }
+      nav {
+        width: 100%;
+        order: 3;
+      }
+      header .wrap {
+        padding: 15px 0 9px;
+        gap: 10px;
+      }
+      .title {
+        margin: 20px 0 15px;
+      }
+      .tools {
+        gap: 7px;
+      }
+      .tools select {
+        flex: 1;
+        min-width: 0;
+      }
+      .tools {
+        width: 100%;
+      }
+      nav button {
+        padding: 8px;
+        font-size: 13px;
+      }
+      .value {
+        font-size: 22px;
+      }
+      small,
+      .muted {
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 460px) {
+      .card {
+        padding: 13px;
+      }
+      .value {
+        font-size: 20px;
+      }
+      .tools select {
+        font-size: 13px;
+        padding: 9px 5px;
+      }
+      canvas {
+        height: 215px;
+      }
+      .badge {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <header>
+    <div class="wrap row between">
+      <div class="logo">
+        <svg width="35" height="32" viewBox="0 0 35 32" fill="#57e4c1">
+          <path
+            d="M0 30 16 2h4l-3 9L7 30zM12 30l6-11h7l-6 11zM21 7l13 23h-7l-3-6 3-6h-6l-3-5z"
+          /></svg
+        >ATLAS
+      </div>
+      <nav>
+        <button class="on">Обзор</button><button>Исследования</button
+        ><button>Журнал</button><button>Данные</button>
+      </nav>
+      <span class="badge">● &nbsp; Исторический тест</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="row between title">
+      <div>
+        <h1 id="heading"></h1>
+        <p class="muted" id="subtitle"></p>
+      </div>
+      <div class="tools">
+        <select id="period" aria-label="Период">
+          <option value="development">Разработка</option>
+          <option value="validation">Валидация</option>
+          <option value="final" selected>Контроль</option></select
+        ><select id="variant" aria-label="Стратегия"></select>
+      </div>
+    </div>
+    <section id="view"></section>
+    <footer>
+      Архив 2025 года · Котировки не обновляются · Время журнала по Москве · 1
+      USDT = <span id="fx"></span> ₽ условно
+    </footer>
+  </main>
+  <script>
+    const data = ATLAS_REPORT_DATA;
+    const $ = (id) => document.getElementById(id);
+    const period = $("period"),
+      variant = $("variant"),
+      view = $("view");
+    const names = {
+      base: "Пробой",
+      volume: "Объём",
+      funding: "Финансирование",
+      trend: "Тренд",
+      volatility: "Волатильность",
+      flat: "Без торговли",
+      hold: "Удержание",
+    };
+    const types = {
+      entry: "Вход",
+      exit: "Выход",
+      funding: "Финансирование",
+      reject: "Отказ",
+      halt: "Остановка",
+      warning: "Предупреждение",
+    };
+    const reasons = {
+      ...names,
+      size: "Ограничение лота",
+      position_limit: "Лимит позиций",
+      daily: "Лимит дня",
+      weekly: "Лимит недели",
+      target: "Цель",
+      timeout: "4 часа",
+      stop: "Стоп",
+      halt: "Просадка",
+      end: "Конец периода",
+      liquidation: "Ликвидация",
+    };
+    const fmt = (n, d = 2) =>
+      n == null
+        ? "—"
+        : n.toLocaleString("ru-RU", {
+            minimumFractionDigits: d,
+            maximumFractionDigits: d,
+          });
+    const color = (n) => (n < 0 ? "red" : n > 0 ? "green" : "");
+    const money = (n) =>
+      '<span class="' +
+      color(n) +
+      '">' +
+      (n > 0 ? "+" : "") +
+      fmt(n) +
+      "</span>";
+    const date = (t, clock = false) =>
+      new Date(t).toLocaleString("ru-RU", {
+        timeZone: clock ? "Europe/Moscow" : "UTC",
+        day: "2-digit",
+        month: "2-digit",
+        ...(clock
+          ? { hour: "2-digit", minute: "2-digit" }
+          : { year: "numeric" }),
+      });
+    const label = (k) =>
+      names[k.split("-")[0]] + (k.endsWith("2x") ? " · 2× скольжение" : "");
+    const start = 20000 / data.fx;
+    $("fx").textContent = data.fx;
+    for (const key of Object.keys(data.periods.final.results))
+      variant.add(new Option(label(key), key));
+    variant.value = "base-1x";
+    let tab = 0,
+      page = 0,
+      kind = "",
+      asset = "";
+    const nav = [...document.querySelectorAll("nav button")];
+    const table = (heads, rows) =>
+      '<div class="scroll"><table><thead><tr>' +
+      heads.map((h) => "<th>" + h + "</th>").join("") +
+      "</tr></thead><tbody>" +
+      rows.join("") +
+      "</tbody></table></div>";
+    const line = (key, value) =>
+      '<div class="row between item"><span class="muted">' +
+      key +
+      "</span><b>" +
+      value +
+      "</b></div>";
+    function render() {
+      const report = data.periods[period.value],
+        r = report.results[variant.value],
+        events = r.events;
+      nav.forEach((b, i) => b.classList.toggle("on", i === tab));
+      $("heading").textContent = [
+        "Обзор стратегии",
+        "Сравнение стратегий",
+        "Журнал событий",
+        "Данные и расходы",
+      ][tab];
+      $("subtitle").textContent =
+        "E01.2 · Binance USDⓈ-M · " +
+        date(report.start) +
+        " — " +
+        date(report.end_exclusive - 1);
+      const exits = events.filter((e) => e[1] === "exit");
+      const halt = events.find((e) => e[1] === "halt");
+      const win = exits.filter((e) => e[4] > 0).length;
+      if (tab === 0) {
+        const cards = [
+          ["Баланс, USDT", fmt(start + r.net), fmt(20000 + r.rub) + " ₽"],
+          ["Доходность", money(r.return_pct) + "%", money(r.net) + " USDT"],
+          [
+            "Макс. просадка",
+            fmt(r.max_dd * 100) + "%",
+            halt
+              ? '<span class="red">Стоп · ' + date(halt[0]) + "</span>"
+              : "Порог 20%",
+          ],
+          [
+            "Закрытые сделки",
+            r.trades,
+            r.trades
+              ? fmt((100 * win) / r.trades, 1) + "% прибыльных"
+              : "Без сделок",
+          ],
+        ];
+        const max = Math.max(1, ...Object.values(r.asset).map(Math.abs));
+        const assets = Object.entries(r.asset)
+          .map(
+            ([s, v], i) =>
+              '<div class="item"><div class="row between"><b><span class="coin ' +
+              ["", "eth", "sol"][i] +
+              '">' +
+              ["₿", "♦", "≋"][i] +
+              "</span>" +
+              s.slice(0, 3) +
+              "</b><b>" +
+              money(v) +
+              '</b></div><div class="track"><i style="width:' +
+              (100 * Math.abs(v)) / max +
+              "%;background:var(--" +
+              (v < 0 ? "red" : "green") +
+              ')"></i></div></div>',
+          )
+          .join("");
+        view.innerHTML =
+          '<div class="grid">' +
+          cards
+            .map(
+              ([k, v, m]) =>
+                '<div class="card"><small>' +
+                k +
+                '</small><div class="value">' +
+                v +
+                "</div><small>" +
+                m +
+                "</small></div>",
+            )
+            .join("") +
+          '</div><div class="grid split"><div class="card"><div class="row between"><h2>Баланс по закрытым сделкам</h2><small>USDT</small></div><div class="chart"><canvas id="chart" aria-label="Баланс после каждой сделки"></canvas><div hidden id="tip"></div></div></div><div class="card"><div class="row between"><h2>По активам</h2><small>USDT</small></div>' +
+          assets +
+          line("Итого", money(r.net)) +
+          '</div></div><div class="card"><div class="row between"><h2>Последние сделки</h2><button class="link" id="more">Весь журнал →</button></div>' +
+          eventTable(exits.slice(-5).reverse()) +
+          "</div>";
+        $("more").onclick = () => {
+          kind = "exit";
+          asset = "";
+          nav[2].click();
+        };
+        draw(exits, report);
+      } else if (tab === 1) {
+        view.innerHTML =
+          '<div class="card"><h2>Результаты после торговых затрат</h2>' +
+          table(
+            [
+              "Вариант",
+              "Сделки",
+              "Итог, USDT",
+              "Доходность",
+              "К базе, п.п.",
+              "Просадка",
+              "Статус",
+            ],
+            Object.entries(report.results).map(
+              ([k, a]) =>
+                '<tr class="' +
+                (k === variant.value ? "selected" : "") +
+                '"><td><button class="link" data-key="' +
+                k +
+                '">' +
+                label(k) +
+                "</button></td><td>" +
+                a.trades +
+                "</td><td>" +
+                money(a.net) +
+                "</td><td>" +
+                money(a.return_pct) +
+                "%</td><td>" +
+                money(a.return_pct - report.results["base-1x"].return_pct) +
+                "</td><td>" +
+                fmt(100 * a.max_dd) +
+                "%</td><td>" +
+                (a.halted ? "Стоп" : "Завершён") +
+                "</td></tr>",
+            ),
+          ) +
+          '<p class="muted">Каждый вариант стартует с 20 000 ₽. База — пробой без фильтров. Преимущество не подтверждено.</p></div>';
+        view.querySelectorAll("[data-key]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              variant.value = b.dataset.key;
+              nav[0].click();
+            }),
+        );
+      } else if (tab === 2) {
+        const list = events
+          .filter((e) => (!kind || kind === e[1]) && (!asset || asset === e[2]))
+          .reverse();
+        const pages = Math.max(1, Math.ceil(list.length / 20));
+        view.innerHTML =
+          '<div class="card"><div class="row between"><div class="tools"><select id="kind" aria-label="Тип события"><option value="">Все события</option></select><select id="asset" aria-label="Актив"><option value="">Все активы</option></select></div><small>Событий · ' +
+          list.length +
+          "</small></div>" +
+          eventTable(list.slice(page * 20, page * 20 + 20)) +
+          '<div class="row between"><button id="prev">Назад</button><span>' +
+          (page + 1) +
+          " / " +
+          pages +
+          '</span><button id="next">Вперёд</button></div></div>';
+        for (const [k, v] of Object.entries(types))
+          $("kind").add(new Option(v, k));
+        for (const k of Object.keys(r.asset)) $("asset").add(new Option(k, k));
+        $("kind").value = kind;
+        $("asset").value = asset;
+        $("kind").onchange = $("asset").onchange = () => {
+          kind = $("kind").value;
+          asset = $("asset").value;
+          page = 0;
+          render();
+        };
+        $("prev").disabled = !page;
+        $("next").disabled = page + 1 >= pages;
+        $("prev").onclick = () => {
+          page--;
+          render();
+        };
+        $("next").onclick = () => {
+          page++;
+          render();
+        };
+      } else {
+        view.innerHTML =
+          '<div class="grid split"><div class="card"><h2>Качество архива за 2025 год</h2>' +
+          table(
+            ["Контракт", "Свечи 15 мин", "Ставки", "Пропуски", "Дубли"],
+            Object.entries(data.quality).map(
+              ([s, q]) =>
+                "<tr><td>" +
+                s +
+                "</td><td>" +
+                q.bars +
+                "</td><td>" +
+                q.funding +
+                "</td><td>" +
+                q.gaps +
+                "</td><td>" +
+                q.duplicates +
+                "</td></tr>",
+            ),
+          ) +
+          '<p class="muted">Binance Data Vision · 108 файлов ZIP · SHA-256 проверены. Условия лотов и комиссии заданы моделью. Ставки привязаны к началу восьмичасового интервала.</p></div><div class="card"><h2>Затраты в USDT</h2>' +
+          line("Комиссии", fmt(r.fees)) +
+          line("Спред и скольжение", fmt(r.execution_cost)) +
+          line("Финансирование", money(r.funding)) +
+          line("API моделей", "0,00") +
+          line("С учётом подписки", "Нет данных") +
+          "</div></div>";
+      }
+    }
+    function eventTable(rows) {
+      if (!rows.length) return '<p class="item muted">Нет событий</p>';
+      return table(
+        [
+          "Дата, МСК",
+          "Актив",
+          "Событие",
+          "Причина / сторона",
+          "Цена",
+          "Сумма, USDT",
+        ],
+        rows.map(
+          ([t, k, s, why, net, fill, side, q, fee, amount, risk, dd]) =>
+            "<tr><td>" +
+            date(t, true) +
+            "</td><td>" +
+            s +
+            "</td><td>" +
+            types[k] +
+            "</td><td>" +
+            (reasons[why] ||
+              (side === 1
+                ? "Лонг"
+                : side === -1
+                  ? "Шорт"
+                  : dd
+                    ? fmt(dd * 100) + "%"
+                    : "—")) +
+            "</td><td>" +
+            fmt(fill) +
+            "</td><td>" +
+            (net != null
+              ? money(net)
+              : amount != null
+                ? fmt(amount, 5)
+                : fee != null
+                  ? "−" + fmt(fee, 4)
+                  : "—") +
+            "</td></tr>",
+        ),
+      );
+    }
+    function draw(exits, report) {
+      const canvas = $("chart"),
+        tip = $("tip"),
+        ctx = canvas.getContext("2d");
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight,
+        scale = devicePixelRatio;
+      canvas.width = w * scale;
+      canvas.height = h * scale;
+      ctx.scale(scale, scale);
+      let balance = start;
+      const points = [
+        [report.start, start],
+        ...exits.map((e) => [e[0], (balance += e[4])]),
+      ];
+      if (points.length === 1) points.push([report.end_exclusive - 1, start]);
+      const values = points.map((p) => p[1]),
+        min = Math.floor(Math.min(...values) / 5) * 5 - 5,
+        max = Math.ceil(Math.max(...values) / 5) * 5 + 5;
+      const x = (i) => 5 + (i * (w - 55)) / (points.length - 1),
+        y = (v) => 12 + ((max - v) * (h - 46)) / (max - min);
+      function paint(index) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#98a3b9";
+        ctx.font = "11px system-ui";
+        ctx.textAlign = "left";
+        for (let i = 0; i < 6; i++) {
+          const v = min + ((max - min) * i) / 5;
+          ctx.fillText(fmt(v, 0), w - 40, y(v) + 4);
+          ctx.strokeStyle = "#282e3d";
+          ctx.beginPath();
+          ctx.moveTo(5, y(v));
+          ctx.lineTo(w - 50, y(v));
+          ctx.stroke();
+        }
+        const ticks = Math.min(w < 500 ? 4 : 7, points.length);
+        for (let i = 0; i < ticks; i++) {
+          const j = Math.round(((points.length - 1) * i) / (ticks - 1));
+          ctx.textAlign = i ? "center" : "left";
+          ctx.fillText(date(points[j][0]).slice(0, 5), x(j), h - 7);
+        }
+        const gradient = ctx.createLinearGradient(0, 0, 0, h);
+        gradient.addColorStop(0, "#9379ff66");
+        gradient.addColorStop(1, "#9379ff03");
+        ctx.beginPath();
+        points.forEach((p, i) => ctx.lineTo(x(i), y(p[1])));
+        ctx.strokeStyle = "#b09aff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.lineTo(w - 50, h - 34);
+        ctx.lineTo(5, h - 34);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        const [t, v] = points[index];
+        ctx.beginPath();
+        ctx.arc(x(index), y(v), 4, 0, 2 * Math.PI);
+        ctx.fillStyle = "#dfd6ff";
+        ctx.fill();
+        tip.textContent = date(t) + " · " + fmt(v) + " USDT";
+        tip.style.left = Math.max(0, Math.min(x(index) - 70, w - 180)) + "px";
+      }
+      paint(points.length - 1);
+      canvas.onpointermove = (e) => {
+        tip.hidden = false;
+        paint(
+          Math.min(
+            points.length - 1,
+            Math.max(
+              0,
+              Math.round(((e.offsetX - 5) / (w - 55)) * (points.length - 1)),
+            ),
+          ),
+        );
+      };
+      canvas.onpointerleave = () => {
+        tip.hidden = true;
+        paint(points.length - 1);
+      };
+    }
+    nav.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          tab = i;
+          page = 0;
+          render();
+          scrollTo(0, 0);
+        }),
+    );
+    period.onchange = variant.onchange = () => {
+      page = 0;
+      render();
+    };
+    window.onresize = () => {
+      if (!tab) render();
+    };
+    render();
+  </script>
+</html>

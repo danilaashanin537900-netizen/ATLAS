@@ -216,9 +216,10 @@ class OkxTest(unittest.TestCase):
 class Filters(unittest.TestCase):
     def test_closed_hours_and_funding(self):
         from engine import filter_passes
+
         rows = sample(82)
         rows[79] = rows[79]._replace(close=101)
-        rows[80] = rows[80]._replace(close=98, funding=-.0001)
+        rows[80] = rows[80]._replace(close=98, funding=-0.0001)
         self.assertTrue(filter_passes("trend", rows, 1))
         self.assertFalse(filter_passes("trend", rows, -1))
         self.assertTrue(filter_passes("funding", rows, 1))
@@ -227,3 +228,31 @@ class Filters(unittest.TestCase):
         self.assertFalse(filter_passes("volatility", rows[:63], 1))
         rows[-1] = rows[-1]._replace(high=150)
         self.assertFalse(filter_passes("volatility", rows, 1))
+
+
+class ResearchReport(unittest.TestCase):
+    def test_published_journals(self):
+        from dashboard import collect
+        from engine import FEE
+
+        periods = collect()["periods"]
+        self.assertEqual(len(periods), 3)
+        for period in periods.values():
+            self.assertEqual(len(period["results"]), 12)
+            for report in period["results"].values():
+                positions = {}
+                for event in report["events"]:
+                    _, kind, symbol, _, net, price, _, qty, fee, amount, *_ = event
+                    if kind == "entry":
+                        self.assertNotIn(symbol, positions)
+                        self.assertAlmostEqual(fee, abs(qty) * price * FEE)
+                        positions[symbol] = [qty, price, -fee]
+                    elif kind == "funding":
+                        positions[symbol][2] += amount
+                    elif kind == "exit":
+                        size, entry, costs = positions.pop(symbol)
+                        self.assertAlmostEqual(
+                            net,
+                            (price - entry) * size + costs - abs(size) * price * FEE,
+                        )
+                self.assertFalse(positions)
