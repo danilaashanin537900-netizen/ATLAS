@@ -468,3 +468,60 @@ class RestartSafety(unittest.TestCase):
             self.assertEqual(
                 db.execute("SELECT count(*) FROM feed_controls").fetchone()[0], 2
             )
+
+
+class OrderSafety(unittest.TestCase):
+    def test_timeout_partial_fill_and_failure(self):
+        import sqlite3
+        from contextlib import closing
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from orders import Orders
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "orders.db"
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(Orders(db).plan("id", "BTCUSDT", 10), "submit")
+            with closing(sqlite3.connect(path)) as db:
+                orders = Orders(db)
+                self.assertEqual(orders.plan("id", "BTCUSDT", 10), "lookup")
+                self.assertEqual(orders.plan("other", "ETHUSDT", 2), "blocked")
+                with self.assertRaises(ValueError):
+                    orders.plan("id", "BTCUSDT", 9)
+                self.assertEqual(orders.observe("id", 1, 3, 0), [("set_protection", 3)])
+                self.assertEqual(orders.observe("id", 1, 3, 0), [])
+                self.assertEqual(orders.observe("id", 2, 3, 3), [])
+                self.assertEqual(orders.observe("id", 3, 5, 3), [("set_protection", 5)])
+                self.assertEqual(
+                    orders.observe("id", 4, 5, 3, stop_failed=True),
+                    [("cancel_remaining", 5), ("reduce_only_close", 5)],
+                )
+                self.assertEqual(
+                    orders.observe("id", 5, 6, 0, 5, terminal=True),
+                    [("reduce_only_close", 1)],
+                )
+                self.assertEqual(orders.observe("id", 6, 6, 0, 6, terminal=True), [])
+                self.assertEqual(Orders(db).plan("other", "ETHUSDT", 2), "blocked")
+                self.assertEqual(
+                    db.execute(
+                        "SELECT count(*) FROM actions WHERE action='submit'"
+                    ).fetchone()[0],
+                    1,
+                )
+
+    def test_new_revision_same_exposure(self):
+        import sqlite3
+        from contextlib import closing
+
+        from orders import Orders
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            orders = Orders(db)
+            orders.plan("one", "ETHUSDT", 10)
+            self.assertEqual(orders.observe("one", 1, 2, 0), [("set_protection", 2)])
+            self.assertEqual(orders.observe("one", 2, 2, 0), [])
+            with self.assertRaises(ValueError):
+                orders.observe("one", 2, 3, 0)
+            self.assertEqual(len(orders.observe("one", 3, 2, 0, stop_failed=True)), 2)
+            self.assertEqual(orders.observe("one", 4, 2, 0), [])
