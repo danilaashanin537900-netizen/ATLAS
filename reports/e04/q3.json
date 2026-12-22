@@ -1,0 +1,215 @@
+{
+  "start": 1782864000000,
+  "end": 1790812800000,
+  "quality": {
+    "BTCUSDT": {
+      "bars": 8832,
+      "funding": 276,
+      "sha256": "b0d0b0cd9c6c92c66d81b189f6c6a32218214b71ec37dcff521b748d86da09fe"
+    },
+    "ETHUSDT": {
+      "bars": 8832,
+      "funding": 276,
+      "sha256": "f694ecec4f39712fb8ce4ee25f46e7155237b002fc9aee8dad10090c71fd11b1"
+    },
+    "SOLUSDT": {
+      "bars": 8832,
+      "funding": 276,
+      "sha256": "c1062416626e93fc5ec796b72f94acb5af3f7380a06f6792afba4743f6f63992"
+    }
+  },
+  "results": {
+    "flat-1x": {
+      "net": 0,
+      "fees": 0,
+      "funding": 0,
+      "execution_cost": 0,
+      "max_dd": 0,
+      "halted": false,
+      "mean_exposure": 0.0,
+      "trades": 0,
+      "rejected": 0,
+      "rub": 0,
+      "return_pct": 0.0,
+      "mean_trade": null,
+      "worst": null,
+      "profit_factor": null,
+      "asset": {
+        "BTCUSDT": 0,
+        "ETHUSDT": 0,
+        "SOLUSDT": 0
+      },
+      "month": {},
+      "journal_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "exits": {},
+      "active_days": 92.0,
+      "costs": 0,
+      "daily_cost": 0.0
+    },
+    "hold-1x": {
+      "net": 68.19303158679145,
+      "fees": 0.147464372286,
+      "funding": -1.7106626169226413,
+      "execution_cost": 0.08044142399998395,
+      "max_dd": 0.060159340900649116,
+      "halted": false,
+      "mean_exposure": 0.6806167013269336,
+      "trades": 1,
+      "rejected": 1,
+      "rub": 6819.303158679145,
+      "return_pct": 34.096515793395724,
+      "mean_trade": 68.19303158679136,
+      "worst": 68.19303158679136,
+      "profit_factor": null,
+      "asset": {
+        "BTCUSDT": 0,
+        "ETHUSDT": 68.19303158679136,
+        "SOLUSDT": 0
+      },
+      "month": {
+        "2026-09": 68.19303158679136
+      },
+      "journal_sha256": "2ce4c044ca80fb430254915c2e291027900ed234ff84299d19669ede9e935de7",
+      "exits": {
+        "end": 1
+      },
+      "active_days": 92.0,
+      "costs": 0.22790579628598395,
+      "daily_cost": 0.002477236916151999
+    },
+    "4h-1x": {
+      "net": -37.58361331436103,
+      "fees": 19.616129108930622,
+      "funding": -0.07866319464484324,
+      "execution_cost": 10.69970613966801,
+      "max_dd": 0.20110850549001924,
+      "halted": true,
+      "mean_exposure": 0.07179080997000732,
+      "trades": 137,
+      "rejected": 392,
+      "rub": -3758.3613314361032,
+      "return_pct": -18.791806657180516,
+      "mean_trade": -0.2743329439004457,
+      "worst": -0.9730751581659783,
+      "profit_factor": 0.4556064992532565,
+      "asset": {
+        "BTCUSDT": -16.923431388159404,
+        "ETHUSDT": -17.436116999278564,
+        "SOLUSDT": -3.2240649269230923
+      },
+      "month": {
+        "2026-07": -37.58361331436106
+      },
+      "journal_sha256": "78fa274e36a497b28e5d3e25e325039c9eca39208800ffed2263b4d6746b896d",
+      "exits": {
+        "stop": 79,
+        "target": 25,
+        "timeout": 31,
+        "halt": 2
+      },
+      "active_days": 28.34375,
+      "costs": 30.31583524859863,
+      "daily_cost": 1.069577428836997
+    },
+    "4h-2x": {
+      "net": -38.58583768750054,
+      "fees": 16.556679701351097,
+      "funding": -0.07077539235074248,
+      "execution_cost": 15.051525274512118,
+      "max_dd": 0.20007365979339353,
+      "halted": true,
+      "mean_exposure": 0.05919729627611713,
+      "trades": 124,
+      "rejected": 408,
+      "rub": -3858.5837687500543,
+      "return_pct": -19.29291884375027,
+      "mean_trade": -0.3111761103830682,
+      "worst": -0.965050985402299,
+      "profit_factor": 0.39851464361400096,
+      "asset": {
+        "BTCUSDT": -13.318185706764096,
+        "ETHUSDT": -20.10629513734362,
+        "SOLUSDT": -5.161356843392743
+      },
+      "month": {
+        "2026-07": -38.58583768750046
+      },
+      "journal_sha256": "d902f0eeb4e469c7b88369ece760c13bcf7d5f328b8f5db337069583f922f9d4",
+      "exits": {
+        "stop": 77,
+        "target": 23,
+        "timeout": 24
+      },
+      "active_days": 28.21875,
+      "costs": 31.608204975863217,
+      "daily_cost": 1.1201135761103242
+    },
+    "12h-1x": {
+      "net": -37.143473778761546,
+      "fees": 20.624491205560968,
+      "funding": -0.036167555990530904,
+      "execution_cost": 11.249722004780862,
+      "max_dd": 0.20098014034344514,
+      "halted": true,
+      "mean_exposure": 0.10141598486401708,
+      "trades": 141,
+      "rejected": 356,
+      "rub": -3714.3473778761545,
+      "return_pct": -18.571736889380773,
+      "mean_trade": -0.2634288920479548,
+      "worst": -0.9907600660408252,
+      "profit_factor": 0.5346482184422433,
+      "asset": {
+        "BTCUSDT": -20.451294435624046,
+        "ETHUSDT": -14.86589225325421,
+        "SOLUSDT": -1.8262870898833676
+      },
+      "month": {
+        "2026-07": -37.14347377876162
+      },
+      "journal_sha256": "71a6cbbd7fbc9f5308c02dec1f0c3951876e7d1e4511a778e7fb4ee72ef0bb99",
+      "exits": {
+        "stop": 99,
+        "target": 38,
+        "timeout": 4
+      },
+      "active_days": 27.59375,
+      "costs": 31.87421321034183,
+      "daily_cost": 1.1551243745537243
+    },
+    "12h-2x": {
+      "net": -38.60089925942319,
+      "fees": 19.7393951420668,
+      "funding": -0.053706351331587944,
+      "execution_cost": 17.94490445888072,
+      "max_dd": 0.20014830100165693,
+      "halted": true,
+      "mean_exposure": 0.09907345502563754,
+      "trades": 147,
+      "rejected": 500,
+      "rub": -3860.0899259423186,
+      "return_pct": -19.300449629711594,
+      "mean_trade": -0.262591151424647,
+      "worst": -0.9747989506595883,
+      "profit_factor": 0.5133909690596853,
+      "asset": {
+        "BTCUSDT": -16.654322732922193,
+        "ETHUSDT": -16.82499898797302,
+        "SOLUSDT": -5.121577538527899
+      },
+      "month": {
+        "2026-07": -38.118345765770755,
+        "2026-08": -0.48255349365236333
+      },
+      "journal_sha256": "bdbd7900ecdec5bd9fc7b60433629a5bac68efa799b0de9589bc421392fa2eb5",
+      "exits": {
+        "stop": 101,
+        "target": 40,
+        "timeout": 6
+      },
+      "active_days": 34.072916666666664,
+      "costs": 37.684299600947526,
+      "daily_cost": 1.1059898384869955
+    }
+  }
+}
