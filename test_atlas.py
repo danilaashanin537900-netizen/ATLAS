@@ -319,3 +319,28 @@ class HourlyRules(unittest.TestCase):
             rows[i] = rows[i]._replace(close=101)
         rows[-1] = rows[-1]._replace(close=101)
         self.assertEqual(hourly(rows, "pullback")[0], 1)
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_duplicates_rollback_and_damage(self):
+        import sqlite3
+        from contextlib import closing
+
+        from e01 import digest
+        from memory import append, check, read
+
+        rows = [{"id": 1}, {"id": 2}]
+        trials = {"test": {"results": {"base": {"journal_sha256": digest(rows)}}}}
+        source = ({}, trials, {"test-base": rows})
+        with closing(sqlite3.connect(":memory:")) as db:
+            key = append(db, source)
+            self.assertEqual(append(db, source), key)
+            self.assertEqual(read(db, key), source)
+            db.execute("""CREATE TRIGGER fail BEFORE INSERT ON events WHEN NEW.sequence=2
+                          BEGIN SELECT RAISE(ABORT,'interrupted'); END""")
+            with self.assertRaises(sqlite3.IntegrityError):
+                append(db, ({"version": 2}, trials, source[2]))
+            self.assertEqual(check(db), [key])
+            db.execute("DELETE FROM events WHERE sequence=1")
+            with self.assertRaises(ValueError):
+                check(db)

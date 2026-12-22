@@ -25,7 +25,7 @@ FIELDS = (
 )
 
 
-def collect():
+def load_reports():
     protocol = json.loads((REPORTS / "protocol.json").read_text())
     with gzip.open(REPORTS / "events.json.gz", "rt") as source:
         journals = json.load(source)
@@ -47,6 +47,11 @@ def collect():
         report = json.loads((REPORTS.parent / period / f"{filename}.json").read_text())
         report["end_exclusive"] = report.pop("end")
         periods[period] = report
+    return protocol, periods, journals
+
+
+def collect(source=None):
+    protocol, periods, journals = load_reports() if source is None else source
     for period, report in periods.items():
         for key, metrics in report["results"].items():
             file = f"{period}-{key}"
@@ -64,10 +69,14 @@ def collect():
     return {"periods": periods, "fx": protocol["fx"], "quality": protocol["quality"]}
 
 
-if __name__ == "__main__":
-    data = json.dumps(collect(), separators=(",", ":"), allow_nan=False).replace(
+def build(source=None):
+    data = json.dumps(collect(source), separators=(",", ":"), allow_nan=False).replace(
         "<", r"\u003c"
     )
     html = Path("panel.html").read_text().replace("ATLAS_REPORT_DATA", data)
     Path("dist").mkdir(exist_ok=True)
     Path("dist/index.html").write_text(html)
+
+
+if __name__ == "__main__":
+    build()
