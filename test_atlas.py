@@ -283,3 +283,16 @@ class TrainedSelector(unittest.TestCase):
         self.assertEqual(observations[0], (expected[0], expected[1] / rows[20].close))
         self.assertEqual(events[0]["reason"], "model")
         self.assertEqual(metrics["net"], 0)
+
+
+class HoldingPeriod(unittest.TestCase):
+    def test_longer_timeout_and_stop(self):
+        rows = sample(80)
+        events, _ = replay(rows, max_bars=48)
+        self.assertEqual(events[-1]["reason"], "timeout")
+        self.assertEqual(events[-1]["bar_utc"], START + 68 * STEP)
+        rows[40] = rows[40]._replace(low=90)
+        self.assertEqual(replay(rows, max_bars=48)[0][-1]["reason"], "stop")
+        self.assertEqual(replay(rows)[0][-1]["reason"], "timeout")
+        with self.assertRaises(ValueError):
+            replay(rows, max_bars=0)

@@ -82,7 +82,11 @@ def exit_price(pos, bar):
     return None
 
 
-def simulate(series, rules, initial, variant="base", slip=SLIPPAGE, *, selector=None):
+def simulate(
+    series, rules, initial, variant="base", slip=SLIPPAGE, *, selector=None, max_bars=16
+):
+    if type(max_bars) is not int or max_bars <= 0:
+        raise ValueError("max_bars must be a positive integer")
     cash = peak = daily = weekly = initial
     positions = {}
     events = []
@@ -241,7 +245,7 @@ def simulate(series, rules, initial, variant="base", slip=SLIPPAGE, *, selector=
             hit = exit_price(p, b)
             if hit:
                 close(s, hit[1], hit[0])
-            elif t + STEP - p.opened >= 16 * STEP and variant != "hold":
+            elif t + STEP - p.opened >= max_bars * STEP and variant != "hold":
                 close(s, b.close, "timeout")
             elif i == len(clock) - 1:
                 close(s, b.close, "end")
