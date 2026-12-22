@@ -82,7 +82,7 @@ def exit_price(pos, bar):
     return None
 
 
-def simulate(series, rules, initial, variant="base", slip=SLIPPAGE):
+def simulate(series, rules, initial, variant="base", slip=SLIPPAGE, *, selector=None):
     cash = peak = daily = weekly = initial
     positions = {}
     events = []
@@ -168,6 +168,11 @@ def simulate(series, rules, initial, variant="base", slip=SLIPPAGE):
                 if not setup:
                     continue
                 side, distance = setup
+                if selector is not None and not selector(
+                    side, distance / rows[i - 1].close
+                ):
+                    log("reject", s, reason="model", side=side, distance=distance)
+                    continue
                 if not filter_passes(variant, rows[max(0, i - 83) : i], side, distance):
                     log("reject", s, reason=variant, side=side, distance=distance)
                     continue
