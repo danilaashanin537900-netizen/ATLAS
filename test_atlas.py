@@ -256,3 +256,13 @@ class ResearchReport(unittest.TestCase):
                             (price - entry) * size + costs - abs(size) * price * FEE,
                         )
                 self.assertFalse(positions)
+
+
+class CostFilter(unittest.TestCase):
+    def test_cost_threshold_for_both_sides(self):
+        from engine import filter_passes
+
+        rows = sample()[:1]
+        for side in (-1, 1):
+            self.assertFalse(filter_passes("cost_gate", rows, side, 0.849))
+            self.assertTrue(filter_passes("cost_gate", rows, side, 0.851))

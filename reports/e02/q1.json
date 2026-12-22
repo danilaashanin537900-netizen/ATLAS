@@ -1,0 +1,175 @@
+{
+  "start": 1767225600000,
+  "end": 1775001600000,
+  "quality": {
+    "BTCUSDT": {
+      "bars": 8640,
+      "sha256": "b57eaee4eadb33b9862341dd632e72f9ecfd40447c1a4eee997ea2c23573f060",
+      "funding": 270
+    },
+    "ETHUSDT": {
+      "bars": 8640,
+      "sha256": "5a7974f44cfd35e8a1d666edcc982fd889a15d99e20553c43d2bae1535873640",
+      "funding": 270
+    },
+    "SOLUSDT": {
+      "bars": 8640,
+      "sha256": "e772ec280e414e105d1d78be3a6fb4e2b5e2ba9330dcd1cd2e15bdff6b9f188d",
+      "funding": 270
+    }
+  },
+  "results": {
+    "flat-1x": {
+      "net": 0,
+      "fees": 0,
+      "funding": 0,
+      "execution_cost": 0,
+      "max_dd": 0,
+      "halted": false,
+      "mean_exposure": 0.0,
+      "trades": 0,
+      "rejected": 0,
+      "rub": 0,
+      "return_pct": 0.0,
+      "mean_trade": null,
+      "worst": null,
+      "profit_factor": null,
+      "asset": {
+        "BTCUSDT": 0,
+        "ETHUSDT": 0,
+        "SOLUSDT": 0
+      },
+      "month": {},
+      "journal_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "hold-1x": {
+      "net": -29.58824589242974,
+      "fees": 0.09182982464865001,
+      "funding": -0.35451969078110673,
+      "execution_cost": 0.05008637699998644,
+      "max_dd": 0.20182123564529875,
+      "halted": true,
+      "mean_exposure": 0.19067204014667927,
+      "trades": 1,
+      "rejected": 1,
+      "rub": -2958.824589242974,
+      "return_pct": -14.79412294621487,
+      "mean_trade": -29.588245892429754,
+      "worst": -29.588245892429754,
+      "profit_factor": 0.0,
+      "asset": {
+        "BTCUSDT": 0,
+        "ETHUSDT": -29.588245892429754,
+        "SOLUSDT": 0
+      },
+      "month": {
+        "2026-02": -29.588245892429754
+      },
+      "journal_sha256": "ce23b7593b0cd1a80b17c43ab87cd4e6209ed6a38cd9243d5200af116b9ffcaf"
+    },
+    "base-1x": {
+      "net": -38.918065344830865,
+      "fees": 20.036973829251576,
+      "funding": -0.025255236072749578,
+      "execution_cost": 10.929257738925866,
+      "max_dd": 0.20052134856957893,
+      "halted": true,
+      "mean_exposure": 0.06232287812739649,
+      "trades": 132,
+      "rejected": 471,
+      "rub": -3891.8065344830866,
+      "return_pct": -19.459032672415432,
+      "mean_trade": -0.2948338283699305,
+      "worst": -0.9605884009192728,
+      "profit_factor": 0.47564876862221994,
+      "asset": {
+        "BTCUSDT": -7.975577333381077,
+        "ETHUSDT": -15.594473598141144,
+        "SOLUSDT": -15.348014413308604
+      },
+      "month": {
+        "2026-01": -38.91806534483081
+      },
+      "journal_sha256": "1387a16ded096e08fed7cd85dc107f5919e950b98d627793c9236a61f8234d93"
+    },
+    "base-2x": {
+      "net": -39.94955222223726,
+      "fees": 19.856925154172572,
+      "funding": -0.050341286971528086,
+      "execution_cost": 18.051749642520775,
+      "max_dd": 0.20082556613683056,
+      "halted": true,
+      "mean_exposure": 0.06044449553777743,
+      "trades": 147,
+      "rejected": 481,
+      "rub": -3994.9552222237257,
+      "return_pct": -19.97477611111863,
+      "mean_trade": -0.2717656613757637,
+      "worst": -0.9204470687779599,
+      "profit_factor": 0.4938523974045763,
+      "asset": {
+        "BTCUSDT": -4.3380327639663285,
+        "ETHUSDT": -15.397363103967539,
+        "SOLUSDT": -20.214156354303395
+      },
+      "month": {
+        "2026-01": -39.94955222223726
+      },
+      "journal_sha256": "ffb95d93af4758a8d0d728d75267d7eb7f6312bda5e8e777365f76cfcb38f02a"
+    },
+    "cost_gate-1x": {
+      "net": -34.46577799289727,
+      "fees": 17.29067547456028,
+      "funding": -0.06639312201396495,
+      "execution_cost": 9.431276840608435,
+      "max_dd": 0.18180569382422063,
+      "halted": false,
+      "mean_exposure": 0.07868771204665358,
+      "trades": 220,
+      "rejected": 1791,
+      "rub": -3446.5777992897274,
+      "return_pct": -17.232888996448636,
+      "mean_trade": -0.15666262724044236,
+      "worst": -0.9766780307383496,
+      "profit_factor": 0.6777643803612223,
+      "asset": {
+        "BTCUSDT": 0,
+        "ETHUSDT": -19.317826806204884,
+        "SOLUSDT": -15.147951186692437
+      },
+      "month": {
+        "2026-01": -20.694081354843732,
+        "2026-02": 3.0151580178447404,
+        "2026-03": -16.786854655898328
+      },
+      "journal_sha256": "bc049fef8f845fa1fc127e4c8398f78ba9a462950fa48d4d9e2681cf37a51be5"
+    },
+    "cost_gate-2x": {
+      "net": -38.70148845555943,
+      "fees": 16.312144952872384,
+      "funding": -0.06846204260216876,
+      "execution_cost": 14.829220811512663,
+      "max_dd": 0.20018160958859432,
+      "halted": true,
+      "mean_exposure": 0.07281263755452819,
+      "trades": 217,
+      "rejected": 1793,
+      "rub": -3870.148845555943,
+      "return_pct": -19.350744227779714,
+      "mean_trade": -0.17834787306709357,
+      "worst": -0.9605615326551765,
+      "profit_factor": 0.6300200684083657,
+      "asset": {
+        "BTCUSDT": 0,
+        "ETHUSDT": -20.88227888686496,
+        "SOLUSDT": -17.819209568694347
+      },
+      "month": {
+        "2026-01": -21.208527541624886,
+        "2026-02": -0.5425987348831307,
+        "2026-03": -16.950362179051282
+      },
+      "journal_sha256": "7574696a836e77ac56e1f0096ca42f3355a687b27686bee0c96454f9f554c859"
+    }
+  }
+}

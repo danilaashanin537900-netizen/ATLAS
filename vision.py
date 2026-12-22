@@ -59,11 +59,19 @@ def month(args):
 
 def history(symbol, year=2025, last_month=12):
     start = int(datetime(year, 1, 1, tzinfo=UTC).timestamp()) * 1000
-    end = int(datetime(year + (last_month == 12), last_month % 12 + 1, 1, tzinfo=UTC).timestamp()) * 1000
+    end = (
+        int(
+            datetime(
+                year + (last_month == 12), last_month % 12 + 1, 1, tzinfo=UTC
+            ).timestamp()
+        )
+        * 1000
+    )
     data = {kind: {} for kind in KINDS}
     with ThreadPoolExecutor(4) as pool:
         for kind, rows in pool.map(
-            month, [(symbol, k, year, m) for k in KINDS for m in range(1, last_month+1)]
+            month,
+            [(symbol, k, year, m) for k in KINDS for m in range(1, last_month + 1)],
         ):
             for row in rows:
                 t = int(row[0])
