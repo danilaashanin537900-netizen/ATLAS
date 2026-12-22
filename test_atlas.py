@@ -1,0 +1,152 @@
+import unittest
+
+from engine import signal, simulate
+from market import START, STEP, SYMBOLS, Bar, synthetic, validate
+
+
+def sample(count=50):
+    rows = [
+        Bar(START + i * STEP, 100, 101, 99, 100, 1, 100, 101, 99, 100, None)
+        for i in range(count)
+    ]
+    rows[20] = rows[20]._replace(high=104, close=103, volume=2)
+    return rows
+
+
+def replay(rows, symbols=SYMBOLS[:1], step=0.01, **kwargs):
+    return simulate(
+        {s: rows for s in symbols},
+        {s: (step, step, 5, 1000) for s in symbols},
+        200,
+        **kwargs,
+    )
+
+
+class Experiment(unittest.TestCase):
+    def test_quality(self):
+        rules, rows = synthetic("BTCUSDT")
+        validate("BTCUSDT", rules, rows)
+        for invalid in [
+            rows[1],
+            rows[0]._replace(low=0),
+            rows[0]._replace(funding=None),
+            rows[0]._replace(volume=float("nan")),
+        ]:
+            with self.assertRaises(ValueError):
+                validate("BTCUSDT", rules, [invalid] + rows[1:])
+
+    def test_boundaries(self):
+        rows = sample()[:21]
+        self.assertEqual(signal(rows)[0], 1)
+        self.assertAlmostEqual(signal(rows)[1], 1.5 * (13 * 2 + 5) / 14)
+        rows[-1] = rows[-1]._replace(close=101)
+        self.assertIsNone(signal(rows))
+        rows[-1] = rows[-1]._replace(close=98, low=97, volume=1)
+        self.assertEqual(signal(rows)[0], -1)
+        self.assertIsNone(signal(rows, True))
+
+    def test_clock_priority_and_limits(self):
+        events, result = replay(sample(), SYMBOLS)
+        self.assertEqual([x["symbol"] for x in events[:3]], list(SYMBOLS))
+        self.assertEqual(events[2]["reason"], "position_limit")
+        self.assertLessEqual(sum(e.get("risk", 0) for e in events), 2)
+        self.assertEqual(events[0]["bar_utc"], START + 21 * STEP)
+        self.assertEqual(events[-1]["bar_utc"], START + 36 * STEP)
+        self.assertEqual(events[-1]["reason"], "timeout")
+        self.assertAlmostEqual(sum(e.get("net", 0) for e in events), result["net"])
+        self.assertEqual(replay(sample(), step=10)[0][0]["reason"], "size")
+
+    def test_execution(self):
+        rows = sample()
+        rows[21] = rows[21]._replace(low=90, high=110)
+        self.assertEqual(replay(rows)[0][1]["reason"], "stop")
+        rows[21] = rows[21]._replace(mark_low=45)
+        self.assertEqual(replay(rows)[0][1]["reason"], "liquidation")
+
+    def test_funding_and_costs(self):
+        rows = sample()
+        rows[21] = rows[21]._replace(funding=0.01)
+        rows[32] = rows[32]._replace(funding=0.001)
+        events, result = replay(rows)
+        self.assertAlmostEqual(result["funding"], -events[0]["qty"] * 0.1)
+        self.assertAlmostEqual(
+            result["net"], result["funding"] - result["fees"] - result["execution_cost"]
+        )
+        self.assertLess(replay(rows, slip=0.0004)[1]["net"], result["net"])
+        self.assertEqual(replay(rows, variant="flat")[1]["net"], 0)
+
+    def test_halt(self):
+        rows = sample()
+        rows[1] = rows[1]._replace(mark=55)
+        events, result = replay(rows, variant="hold")
+        self.assertTrue(result["halted"])
+        self.assertEqual(events[-1]["reason"], "halt")
+
+    def test_repeat_and_future(self):
+        rows = sample()
+        first = replay(rows)
+        self.assertEqual(first, replay(rows))
+        rows[30] = rows[30]._replace(high=200)
+        self.assertNotEqual(first, replay(rows))
+
+        def prefix(run):
+            return [e for e in run[0] if e["bar_utc"] < rows[30].t]
+
+        self.assertEqual(prefix(first), prefix(replay(rows)))
+
+    def test_bybit_pages(self):
+        from unittest.mock import patch
+
+        import market
+
+        def page(endpoint, symbol, **params):
+            if endpoint == "instruments-info":
+                return {
+                    "list": [
+                        {
+                            "symbol": symbol,
+                            "contractType": "LinearPerpetual",
+                            "fundingInterval": 480,
+                            "settleCoin": "USDT",
+                            "lotSizeFilter": {
+                                "qtyStep": "0.001",
+                                "minOrderQty": "0.001",
+                                "minNotionalValue": "5",
+                                "maxMktOrderQty": "100",
+                            },
+                        }
+                    ]
+                }
+            if endpoint == "funding/history":
+                return {
+                    "list": [
+                        {
+                            "symbol": symbol,
+                            "fundingRateTimestamp": str(START),
+                            "fundingRate": "0.0001",
+                        }
+                    ]
+                }
+            extra = ["12", "1200"] if endpoint == "kline" else []
+            return {
+                "symbol": symbol,
+                "list": [
+                    [str(t), "100", "101", "99", "100", *extra]
+                    for t in reversed(range(params["start"], params["end"] + 1, STEP))
+                ],
+            }
+
+        with (
+            patch.object(market, "request", page),
+            patch.object(market, "END", START + 32 * STEP),
+        ):
+            rules, rows = market.download("BTCUSDT")
+            market.validate("BTCUSDT", rules, rows)
+            self.assertEqual(rows[0].funding, 0.0001)
+            self.assertEqual(rows[-1].volume, 12)
+
+    def test_daily_pause(self):
+        rows = sample()
+        rows[22] = rows[22]._replace(funding=0.15, high=110, close=109)
+        events, _ = replay(rows)
+        self.assertIn("daily", [e.get("reason") for e in events])
