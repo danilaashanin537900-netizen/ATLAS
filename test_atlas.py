@@ -381,3 +381,90 @@ class FeedSafety(unittest.TestCase):
                 self.assertEqual(
                     db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 394
                 )
+
+
+class RestartSafety(unittest.TestCase):
+    def test_silence_with_separate_observer(self):
+        import sqlite3
+        from contextlib import closing
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from stream import MAX_DELAY, Feed
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "feed.db"
+            with (
+                closing(sqlite3.connect(path)) as writer,
+                closing(sqlite3.connect(path)) as reader,
+            ):
+                producer = Feed(writer)
+                observer = Feed(reader)
+                for bar in sample(196):
+                    producer.push("BTCUSDT", bar, bar.t + STEP)
+                deadline = bar.t + 2 * STEP + MAX_DELAY
+                self.assertEqual(observer.tick(deadline)["BTCUSDT"], "ready")
+                self.assertEqual(observer.tick(deadline + 1)["BTCUSDT"], "offline")
+                self.assertEqual(observer.tick(deadline + 2)["ETHUSDT"], "waiting")
+                self.assertEqual(
+                    reader.execute("SELECT COUNT(*) FROM outages").fetchone()[0], 1
+                )
+                self.assertEqual(Feed(writer).tick(deadline)["BTCUSDT"], "offline")
+                self.assertEqual(
+                    producer.push("BTCUSDT", sample(197)[196], deadline + 3), "stale"
+                )
+                self.assertEqual(
+                    producer.push("BTCUSDT", sample(198)[197], bar.t + 3 * STEP),
+                    "warmup",
+                )
+
+    def test_halt_and_corrupt_checkpoint(self):
+        import sqlite3
+        from contextlib import closing
+
+        from e01 import digest
+        from recovery import reconcile
+
+        rows = sample()
+        rows[1] = rows[1]._replace(mark=55)
+        events, metrics = replay(rows, variant="hold")
+        metrics["journal_sha256"] = digest(events)
+        halt = next(e["id"] for e in events if e["kind"] == "halt")
+        with closing(sqlite3.connect(":memory:")) as db:
+            state = reconcile(db, "case", events, metrics, halt)
+            self.assertTrue(state["halted"])
+            self.assertTrue(state["positions"])
+            final = reconcile(db, "case", events, metrics)
+            self.assertTrue(final["halted"])
+            self.assertFalse(final["positions"])
+            self.assertEqual(final, reconcile(db, "case", events, metrics))
+            with db:
+                db.execute("UPDATE books SET state=json_set(state,'$.cash',999)")
+            with self.assertRaisesRegex(ValueError, "Checkpoint mismatch"):
+                reconcile(db, "case", events, metrics)
+
+    def test_operator_pause_requires_new_history(self):
+        import sqlite3
+        from contextlib import closing
+
+        from stream import Feed
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            feed = Feed(db)
+            rows = sample(393)
+            for bar in rows[:196]:
+                feed.push("ETHUSDT", bar, bar.t + STEP)
+            feed.set_paused(True)
+            feed = Feed(db)
+            feed.set_paused(True)
+            self.assertTrue(feed.paused())
+            self.assertEqual(
+                feed.push("ETHUSDT", rows[196], rows[196].t + STEP), "paused"
+            )
+            feed.set_paused(False)
+            for bar in rows[197:392]:
+                self.assertEqual(feed.push("ETHUSDT", bar, bar.t + STEP), "warmup")
+            self.assertEqual(feed.push("ETHUSDT", rows[-1], rows[-1].t + STEP), "ready")
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM feed_controls").fetchone()[0], 2
+            )

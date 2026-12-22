@@ -26,7 +26,82 @@ class Feed:
             symbol TEXT, stamp INTEGER, received INTEGER, state TEXT, side INTEGER,
             PRIMARY KEY(symbol,stamp)
         );
+        CREATE TABLE IF NOT EXISTS outages(
+            symbol TEXT, missed INTEGER, detected INTEGER,
+            PRIMARY KEY(symbol,missed)
+        );
+        CREATE TABLE IF NOT EXISTS feed_controls(
+            id INTEGER PRIMARY KEY, changed TEXT DEFAULT CURRENT_TIMESTAMP,
+            paused INTEGER NOT NULL CHECK(paused IN (0,1))
+        );
         """)
+
+    def paused(self):
+        row = self.db.execute(
+            "SELECT paused FROM feed_controls ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return bool(row and row[0])
+
+    def set_paused(self, paused):
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if self.paused() != paused:
+                self.db.execute(
+                    "INSERT INTO feed_controls(paused) VALUES(?)", (int(paused),)
+                )
+                self.db.execute("UPDATE checkpoints SET bars='[]'")
+
+    def tick(self, now):
+        """Call independently of incoming messages. A missing close invalidates the rolling window."""
+        if type(now) is not int:
+            raise ValueError("Expected UTC milliseconds")
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            states = dict.fromkeys(SYMBOLS, "waiting")
+            records = self.db.execute("""
+                SELECT c.symbol,c.last,d.state,d.received,c.bars='[]'
+                FROM checkpoints c JOIN decisions d
+                ON c.symbol=d.symbol AND c.last=d.stamp
+            """).fetchall()
+            for symbol, last, state, received, empty in records:
+                if now < received:
+                    states[symbol] = "clock_error"
+                elif now > last + 2 * STEP + MAX_DELAY:
+                    states[symbol] = "offline"
+                    added = self.db.execute(
+                        "INSERT OR IGNORE INTO outages VALUES(?,?,?)",
+                        (symbol, last + STEP, now),
+                    )
+                    if added.rowcount:
+                        self.db.execute(
+                            "UPDATE checkpoints SET bars='[]' WHERE symbol=?", (symbol,)
+                        )
+                elif self.db.execute(
+                    "SELECT 1 FROM outages WHERE symbol=? AND missed=?",
+                    (symbol, last + STEP),
+                ).fetchone():
+                    states[symbol] = "offline"
+                else:
+                    states[symbol] = (
+                        "warmup"
+                        if empty and state in ("ready", "signal", "paused")
+                        else state
+                    )
+            if self.paused():
+                return dict.fromkeys(SYMBOLS, "paused")
+            return states
+
+    def watch(self, interval=1.0):
+        """Poll the persisted feed even if the producer stops completely."""
+        import time
+
+        previous = None
+        while True:
+            states = self.tick(time.time_ns() // 1_000_000)
+            if states != previous:
+                print(json.dumps(states), flush=True)
+                previous = states
+            time.sleep(interval)
 
     def push(self, symbol, bar, received):
         if symbol not in SYMBOLS or bar.t % STEP or received < bar.t + STEP:
@@ -54,7 +129,10 @@ class Feed:
                 if bar.t == last + STEP:
                     rows = [Bar(*b) for b in json.loads(raw)]
             side = None
-            if received - bar.t - STEP > MAX_DELAY:
+            if self.paused():
+                state = "paused"
+                rows = []
+            elif received - bar.t - STEP > MAX_DELAY:
                 state = "stale"
                 rows = []
             else:
@@ -102,4 +180,28 @@ def replay():
 
 
 if __name__ == "__main__":
-    replay()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--watch", type=Path, help="Observe an existing SQLite feed")
+    actions.add_argument("--pause", type=Path, help="Block all new feed signals")
+    actions.add_argument("--resume", type=Path, help="Start fresh warmup after a pause")
+    args = parser.parse_args()
+    path = args.watch or args.pause or args.resume
+    if path:
+        with closing(
+            sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
+        ) as db:
+            if not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='checkpoints'"
+            ).fetchone():
+                parser.error("Expected an existing ATLAS feed database")
+            feed = Feed(db)
+            if args.watch:
+                feed.watch()
+            else:
+                feed.set_paused(args.pause is not None)
+                print("paused" if feed.paused() else "enabled")
+    else:
+        replay()
