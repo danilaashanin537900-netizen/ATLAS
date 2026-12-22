@@ -525,3 +525,48 @@ class OrderSafety(unittest.TestCase):
                 orders.observe("one", 2, 3, 0)
             self.assertEqual(len(orders.observe("one", 3, 2, 0, stop_failed=True)), 2)
             self.assertEqual(orders.observe("one", 4, 2, 0), [])
+
+
+class RehearsalTests(unittest.TestCase):
+    def test_end_to_end(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from rehearsal import exercise
+
+        rows = sample(260)
+        rows[191] = rows[191]._replace(close=95, low=94)
+        rows[195] = rows[195]._replace(close=99.5)
+        data = {s: rows for s in SYMBOLS}
+        rules = {s: (0.01, 0.01, 5, 1000) for s in SYMBOLS}
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            normal = exercise(root / "normal", data, rules)
+            self.assertEqual(normal["actions"]["submit"], 2)
+            self.assertEqual(normal["reasons"]["position_limit"], 1)
+            retry = exercise(root / "retry", data, rules, restart=True)
+            self.assertEqual(retry["metrics"], normal["metrics"])
+            self.assertEqual(retry["lookups"], 1)
+            failed = exercise(root / "failure", data, rules, fail_stop=True)
+            self.assertEqual(failed["actions"]["cancel_remaining"], 1)
+            self.assertEqual(failed["actions"]["reduce_only_close"], 1)
+            self.assertEqual(failed["reasons"]["blocked"], 2)
+            self.assertTrue(failed["frozen"])
+            delayed = exercise(root / "late", data, rules, delay_at=rows[195].t)
+            self.assertFalse(delayed["actions"])
+            self.assertEqual(delayed["cash"], 200)
+
+    def test_unknown_receipt_blocks_retry(self):
+        import sqlite3
+        from contextlib import closing
+
+        from rehearsal import PaperExecution
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            adapter = PaperExecution(db)
+            adapter.orders.plan("BTCUSDT-0", "BTCUSDT", 5)
+            with self.assertRaisesRegex(ValueError, "Unconfirmed"):
+                adapter.open("BTCUSDT", 0, 5)
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM actions").fetchone()[0], 1
+            )

@@ -92,6 +92,7 @@ def simulate(
     selector=None,
     max_bars=16,
     entry_rule=None,
+    execution=None,
 ):
     if type(max_bars) is not int or max_bars <= 0:
         raise ValueError("max_bars must be a positive integer")
@@ -110,6 +111,8 @@ def simulate(
     def close(symbol, price, reason):
         nonlocal cash, fees, friction
         p = positions.pop(symbol)
+        if execution is not None:
+            execution.close(symbol, p.opened)
         fill = price * (1 - (HALF_SPREAD + slip) * (1 if p.qty > 0 else -1))
         fee = abs(p.qty) * fill * FEE
         gross = p.qty * (fill - p.entry)
@@ -153,6 +156,8 @@ def simulate(
     for i, bar in enumerate(clock):
         t = bar.t
         current = {s: rows[i] for s, rows in series.items()}
+        if execution is not None and i:
+            execution.advance({s: rows[i - 1] for s, rows in series.items()})
         if t % 86400000 == 0:
             daily, day_stop = equity, False
             if datetime.fromtimestamp(t / 1000, UTC).weekday() == 0:
@@ -180,6 +185,13 @@ def simulate(
                     setup = signal(rows[max(0, i - 21) : i])
                 else:
                     setup = entry_rule(rows[max(0, i - 196) : i])
+                if (
+                    setup
+                    and execution is not None
+                    and not execution.allows(s, t, setup[0])
+                ):
+                    log("reject", s, reason="feed", side=setup[0])
+                    continue
                 if not setup:
                     continue
                 side, distance = setup
@@ -218,6 +230,16 @@ def simulate(
             if reason:
                 log("reject", s, reason=reason, **context)
                 continue
+            failed = False
+            if execution is not None:
+                lots = round(qty / step)
+                filled, failed = execution.open(s, t, lots)
+                if not filled:
+                    log("reject", s, reason="blocked", **context)
+                    continue
+                if not 0 < filled <= lots:
+                    raise ValueError("Invalid execution quantity")
+                qty = filled * step
             fee = qty * entry * FEE
             fees += fee
             friction += qty * abs(entry - price)
@@ -243,6 +265,8 @@ def simulate(
                 risk=p.risk,
                 **context,
             )
+            if failed:
+                close(s, price, "protection_failed")
             equity = check("mark")
             if blocked:
                 break

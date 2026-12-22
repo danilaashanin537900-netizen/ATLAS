@@ -1,0 +1,116 @@
+{
+  "source": "Binance Data Vision",
+  "checksums": {
+    "BTCUSDT": "77dfbc9b2ce3983c7aa60d538d34cff25931b9062e81f71f828e4976084880da",
+    "ETHUSDT": "f1f53a68eaf640465b88659f8d1405c051252f46d4e79271f36be541ff22bd64",
+    "SOLUSDT": "7c41209be6c39de20bcdb2e379a18a4c06b3c83f0b6b6aa0ae137beae6e914e0"
+  },
+  "start": 1795219200000,
+  "end": 1796083200000,
+  "normal": {
+    "actions": {
+      "set_protection": 14,
+      "submit": 7
+    },
+    "reasons": {
+      "target": 2,
+      "stop": 3,
+      "timeout": 2,
+      "size": 4
+    },
+    "lookups": 0,
+    "first_entry": 1795449600000,
+    "cash": 199.64234696131098,
+    "frozen": false,
+    "metrics": {
+      "net": -0.35765303868902265,
+      "fees": 0.43180802829541515,
+      "funding": -0.012940164131160038,
+      "execution_cost": 0.23553168083389595,
+      "max_dd": 0.021382521328639048,
+      "halted": false,
+      "mean_exposure": 0.05150421334136876,
+      "journal_sha256": "c4f45dc9bba78343d09f884db666874e8e4f424f97210a6f23f8a00a88fc1038"
+    }
+  },
+  "restart": {
+    "actions": {
+      "set_protection": 14,
+      "submit": 7
+    },
+    "reasons": {
+      "target": 2,
+      "stop": 3,
+      "timeout": 2,
+      "size": 4
+    },
+    "lookups": 1,
+    "first_entry": 1795449600000,
+    "cash": 199.64234696131098,
+    "frozen": false,
+    "metrics": {
+      "net": -0.35765303868902265,
+      "fees": 0.43180802829541515,
+      "funding": -0.012940164131160038,
+      "execution_cost": 0.23553168083389595,
+      "max_dd": 0.021382521328639048,
+      "halted": false,
+      "mean_exposure": 0.05150421334136876,
+      "journal_sha256": "c4f45dc9bba78343d09f884db666874e8e4f424f97210a6f23f8a00a88fc1038"
+    }
+  },
+  "failure": {
+    "actions": {
+      "cancel_remaining": 1,
+      "reduce_only_close": 1,
+      "set_protection": 1,
+      "submit": 1
+    },
+    "reasons": {
+      "protection_failed": 1,
+      "blocked": 6,
+      "size": 4
+    },
+    "lookups": 0,
+    "first_entry": 1795449600000,
+    "cash": 199.966849762,
+    "frozen": true,
+    "metrics": {
+      "net": -0.033150237999990395,
+      "fees": 0.021450154,
+      "funding": 0,
+      "execution_cost": 0.01170008399999824,
+      "max_dd": 0.00016575118999995198,
+      "halted": false,
+      "mean_exposure": 0.0,
+      "journal_sha256": "7d90ddf9e274085c2a76b8fc137ce397e5cd56d835d716b7e8dd3aec1e4bee61"
+    }
+  },
+  "delayed": {
+    "actions": {
+      "set_protection": 8,
+      "submit": 4
+    },
+    "reasons": {
+      "feed": 3,
+      "stop": 2,
+      "size": 4,
+      "timeout": 1,
+      "target": 1
+    },
+    "lookups": 0,
+    "first_entry": 1795644000000,
+    "cash": 199.51765863619516,
+    "frozen": false,
+    "metrics": {
+      "net": -0.48234136380483505,
+      "fees": 0.28064638380793616,
+      "funding": -0.00740253799265065,
+      "execution_cost": 0.15307984200426789,
+      "max_dd": 0.013410955085494614,
+      "halted": false,
+      "mean_exposure": 0.030198906401049736,
+      "journal_sha256": "edf01ca0bc79f43506d7b49055881d2df3b268fe964e9c361ef7e776e46bba8e"
+    }
+  }
+}
