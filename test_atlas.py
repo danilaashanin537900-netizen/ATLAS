@@ -570,3 +570,71 @@ class RehearsalTests(unittest.TestCase):
             self.assertEqual(
                 db.execute("SELECT count(*) FROM actions").fetchone()[0], 1
             )
+
+
+class OutageTests(unittest.TestCase):
+    def test_six_hour_restart(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from outage import exercise
+
+        with TemporaryDirectory() as folder:
+            result = exercise(Path(folder) / "orders.db")
+        self.assertEqual(result["original_submits"], 1)
+        self.assertEqual(result["blocked_attempts"], 24)
+        self.assertEqual(result["first_protection"], [("set_protection", 5)])
+        self.assertEqual(result["adjustment"], [("set_protection", 7)])
+
+    def test_all_orders_must_be_fresh(self):
+        import sqlite3
+        from contextlib import closing
+
+        from orders import SNAPSHOT_TTL_MS, Orders
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            orders = Orders(db)
+            for name in ("BTC", "ETH"):
+                orders.plan(name, name, 5)
+                orders.observe(name, 1, 5, 5)
+            first = orders.disconnect(100)
+            self.assertEqual(first, orders.disconnect(101))
+            self.assertEqual(orders.pending(first, 101), ["BTC", "ETH"])
+            orders.observe("ETH", 1, 5, 5, recovery=(first, 102))
+            self.assertFalse(orders.reconnect(first, 103))
+            later = 103 + SNAPSHOT_TTL_MS
+            orders.observe("BTC", 1, 5, 5, recovery=(first, later))
+            self.assertEqual(orders.pending(first, later), ["ETH"])
+            self.assertFalse(orders.reconnect(first, later))
+            orders.observe("ETH", 1, 5, 5, recovery=(first, later))
+            orders.observe("BTC", 2, 5, 4, 1)
+            self.assertFalse(orders.reconnect(first, later))
+            orders.observe("BTC", 2, 5, 4, 1, recovery=(first, later))
+            self.assertTrue(orders.reconnect(first, later))
+            second = orders.disconnect(later + 1)
+            with self.assertRaises(ValueError):
+                orders.observe("ETH", 1, 5, 5, recovery=(first, later + 2))
+            with self.assertRaises(ValueError):
+                orders.observe("ETH", 1, 5, 5, recovery=(second, later))
+            self.assertEqual(orders.pending(second, later + 2), ["BTC", "ETH"])
+
+    def test_no_fill_and_unconfirmed_stop(self):
+        import sqlite3
+        from contextlib import closing
+
+        from orders import Orders
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            orders = Orders(db)
+            orders.plan("a", "BTC", 3)
+            generation = orders.disconnect(0)
+            orders.observe("a", 1, 0, 0, recovery=(generation, 1))
+            self.assertFalse(orders.reconnect(generation, 2))
+            orders.observe("a", 2, 0, 0, terminal=True, recovery=(generation, 3))
+            self.assertTrue(orders.reconnect(generation, 4))
+            orders.plan("b", "ETH", 2)
+            generation = orders.disconnect(5)
+            orders.observe("b", 1, 2, 0, stop_failed=True, recovery=(generation, 6))
+            orders.observe("b", 2, 2, 0, 2, recovery=(generation, 7))
+            self.assertFalse(orders.reconnect(generation, 8))
+            self.assertEqual(orders.plan("c", "SOL", 5), "blocked")

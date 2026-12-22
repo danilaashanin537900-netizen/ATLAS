@@ -1,0 +1,19 @@
+{
+  "outage_hours": 6,
+  "blocked_attempts": 24,
+  "original_submits": 1,
+  "first_protection": [
+    [
+      "set_protection",
+      5
+    ]
+  ],
+  "adjustment": [
+    [
+      "set_protection",
+      7
+    ]
+  ],
+  "closed_lots": 7,
+  "new_entry_allowed": true
+}

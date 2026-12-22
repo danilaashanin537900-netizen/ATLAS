@@ -3,6 +3,8 @@
 import sqlite3
 from contextlib import closing
 
+SNAPSHOT_TTL_MS = 60_000
+
 
 class Orders:
     def __init__(self, db):
@@ -18,7 +20,69 @@ class Orders:
             client_id TEXT, revision INTEGER, action TEXT, lots INTEGER,
             PRIMARY KEY(client_id,revision,action)
         );
+        CREATE TABLE IF NOT EXISTS outages_orders(
+            generation INTEGER PRIMARY KEY, lost_ms INTEGER NOT NULL,
+            restored_ms INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS pending_checks(
+            generation INTEGER, client_id TEXT, checked_ms INTEGER,
+            PRIMARY KEY(generation,client_id)
+        );
         """)
+
+    def disconnect(self, now):
+        """Fence every open order, including protected positions, on loss of contact."""
+        if type(now) is not int or now < 0:
+            raise ValueError("Invalid outage time")
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            last = self.db.execute(
+                "SELECT generation,lost_ms,restored_ms FROM outages_orders ORDER BY generation DESC LIMIT 1"
+            ).fetchone()
+            if last and now < max(last[1], last[2] or 0):
+                raise ValueError("Clock reversal")
+            if last and last[2] is None:
+                return last[0]
+            generation = self.db.execute(
+                "INSERT INTO outages_orders(lost_ms) VALUES(?)", (now,)
+            ).lastrowid
+            self.db.execute(
+                """INSERT INTO pending_checks(generation,client_id)
+                SELECT ?,client_id FROM intents WHERE terminal=0 OR filled>closed OR protected>0""",
+                (generation,),
+            )
+            return generation
+
+    def pending(self, generation, now):
+        """Return order IDs that still prevent resuming, including expired checks."""
+        return [
+            row[0]
+            for row in self.db.execute(
+                """SELECT p.client_id FROM pending_checks p LEFT JOIN intents i USING(client_id)
+               WHERE p.generation=? AND (i.client_id IS NULL OR p.checked_ms IS NULL
+               OR p.checked_ms NOT BETWEEN ? AND ? OR i.terminal=0
+               OR i.filled-i.closed!=i.protected OR i.frozen)
+               ORDER BY p.client_id""",
+                (generation, now - SNAPSHOT_TTL_MS, now),
+            )
+        ]
+
+    def reconnect(self, generation, now):
+        """Release only after every affected order is terminal and exposure reconciles."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            row = self.db.execute(
+                "SELECT generation,lost_ms FROM outages_orders WHERE restored_ms IS NULL"
+            ).fetchone()
+            if not row or row[0] != generation or type(now) is not int or now < row[1]:
+                raise ValueError("Invalid recovery generation or time")
+            if self.pending(generation, now):
+                return False
+            self.db.execute(
+                "UPDATE outages_orders SET restored_ms=? WHERE generation=?",
+                (now, generation),
+            )
+            return True
 
     def plan(self, client_id, symbol, lots):
         if not client_id or not symbol or type(lots) is not int or lots < 1:
@@ -32,6 +96,10 @@ class Orders:
                 if existing != (symbol, lots):
                     raise ValueError("Client ID collision")
                 return "lookup"
+            if self.db.execute(
+                "SELECT 1 FROM outages_orders WHERE restored_ms IS NULL"
+            ).fetchone():
+                return "blocked"
             if self.db.execute(
                 "SELECT 1 FROM intents WHERE frozen OR revision<0 OR filled-closed!=protected OR (symbol=? AND (terminal=0 OR filled>closed))",
                 (symbol,),
@@ -56,6 +124,7 @@ class Orders:
         *,
         terminal=False,
         stop_failed=False,
+        recovery=None,
     ):
         """Process a full exchange snapshot. Record planned actions once per revision."""
         if any(
@@ -73,6 +142,26 @@ class Orders:
             last, requested, previous, exited, done, was_frozen, covered = row
             if revision < last:
                 return []
+            if recovery is None and revision > last:
+                self.db.execute(
+                    """UPDATE pending_checks SET checked_ms=NULL
+                    WHERE client_id=? AND generation IN
+                    (SELECT generation FROM outages_orders WHERE restored_ms IS NULL)""",
+                    (client_id,),
+                )
+            if recovery is not None:
+                generation, timestamp = recovery
+                if type(timestamp) is not int:
+                    raise ValueError("Invalid snapshot time")
+                updated = self.db.execute(
+                    """UPDATE pending_checks SET checked_ms=?
+                    WHERE generation=? AND client_id=? AND (checked_ms IS NULL OR checked_ms<=?)
+                    AND generation IN (SELECT generation FROM outages_orders
+                    WHERE restored_ms IS NULL AND lost_ms<=?)""",
+                    (timestamp, generation, client_id, timestamp, timestamp),
+                )
+                if not updated.rowcount:
+                    raise ValueError("Stale or unrelated snapshot")
             terminal = bool(terminal or filled == requested)
             frozen = bool(was_frozen or stop_failed)
             if revision == last:
