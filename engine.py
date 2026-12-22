@@ -45,8 +45,11 @@ def signal(history, volume_filter=False):
     return side, 1.5 * atr
 
 
-def filter_passes(variant, history, side):
+def filter_passes(variant, history, side, distance=None):
     last = history[-1]
+    if variant == "cost_gate":
+        round_trip_fraction = 2 * (FEE + HALF_SPREAD + SLIPPAGE)
+        return 2 * distance >= 10 * last.close * round_trip_fraction
     if variant == "volume":
         return last.volume > mean(b.volume for b in history[-21:-1])
     if variant == "trend":
@@ -165,7 +168,7 @@ def simulate(series, rules, initial, variant="base", slip=SLIPPAGE):
                 if not setup:
                     continue
                 side, distance = setup
-                if not filter_passes(variant, rows[max(0, i - 83) : i], side):
+                if not filter_passes(variant, rows[max(0, i - 83) : i], side, distance):
                     log("reject", s, reason=variant, side=side, distance=distance)
                     continue
             price = rows[i].open

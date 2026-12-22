@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-from market import END, INTERVAL, START, STEP, SYMBOLS, Bar
+from market import INTERVAL, STEP, SYMBOLS, Bar
 
 ROOT = "https://data.binance.vision/data/futures/um/monthly"
 KINDS = ("klines", "markPriceKlines", "fundingRate")
@@ -34,10 +34,10 @@ def fetch(url):
 
 
 def month(args):
-    symbol, kind, number = args
+    symbol, kind, year, number = args
     funding = kind == "fundingRate"
     tag = kind if funding else "15m"
-    filename = f"{symbol}-{tag}-2025-{number:02}.zip"
+    filename = f"{symbol}-{tag}-{year}-{number:02}.zip"
     directory = Path("data/vision") / kind
     directory.mkdir(parents=True, exist_ok=True)
     file = directory / filename
@@ -57,11 +57,13 @@ def month(args):
     return kind, list(csv.reader(raw.splitlines()))[1:]
 
 
-def history(symbol):
+def history(symbol, year=2025, last_month=12):
+    start = int(datetime(year, 1, 1, tzinfo=UTC).timestamp()) * 1000
+    end = int(datetime(year + (last_month == 12), last_month % 12 + 1, 1, tzinfo=UTC).timestamp()) * 1000
     data = {kind: {} for kind in KINDS}
     with ThreadPoolExecutor(4) as pool:
         for kind, rows in pool.map(
-            month, [(symbol, k, m) for k in KINDS for m in range(1, 13)]
+            month, [(symbol, k, year, m) for k in KINDS for m in range(1, last_month+1)]
         ):
             for row in rows:
                 t = int(row[0])
@@ -74,11 +76,11 @@ def history(symbol):
                     if int(row[6]) != t + STEP - 1:
                         raise ValueError(f"{symbol} invalid close timestamp {t}")
                     values = list(map(float, row[1 : 6 if kind == "klines" else 5]))
-                if t in data[kind] or not START <= t < END:
+                if t in data[kind] or not start <= t < end:
                     raise ValueError(f"{symbol} {kind} duplicate or out of range {t}")
                 data[kind][t] = values
     for kind, records in data.items():
-        expected = set(range(START, END, INTERVAL if kind == "fundingRate" else STEP))
+        expected = set(range(start, end, INTERVAL if kind == "fundingRate" else STEP))
         if expected != set(records):
             raise ValueError(
                 f"{symbol} {kind} grid mismatch: {len(expected ^ set(records))}"
@@ -90,7 +92,7 @@ def history(symbol):
             *data["markPriceKlines"][t],
             data["fundingRate"].get(t),
         )
-        for t in range(START, END, STEP)
+        for t in range(start, end, STEP)
     ]
 
 

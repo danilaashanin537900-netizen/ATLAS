@@ -147,14 +147,16 @@ def synthetic(symbol):
     return [step, step, 5, 10000], bars
 
 
-def validate(symbol, rules, bars):
+def validate(symbol, rules, bars, start=None, end=None):
+    start = START if start is None else start
+    end = END if end is None else end
     if len(rules) != 4 or not all(math.isfinite(x) and x > 0 for x in rules):
         raise ValueError("Invalid lot rules")
-    if len(bars) != (END - START) // STEP:
+    if len(bars) != (end - start) // STEP:
         raise ValueError(f"{symbol}: incomplete year")
     for i, b in enumerate(bars):
         valid = (
-            b.t == START + i * STEP
+            b.t == start + i * STEP
             and b.volume >= 0
             and (b.funding is not None) == (b.t % INTERVAL == 0)
             and all(math.isfinite(x) for x in b if x is not None)
