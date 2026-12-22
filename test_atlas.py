@@ -236,9 +236,9 @@ class ResearchReport(unittest.TestCase):
         from engine import FEE
 
         periods = collect()["periods"]
-        self.assertEqual(len(periods), 3)
+        self.assertEqual(len(periods), 7)
         for period in periods.values():
-            self.assertEqual(len(period["results"]), 12)
+            self.assertEqual(len(period["results"]), 12 if "protocol" in period else 6)
             for report in period["results"].values():
                 positions = {}
                 for event in report["events"]:

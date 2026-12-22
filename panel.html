@@ -337,15 +337,19 @@
       </div>
       <div class="tools">
         <select id="period" aria-label="Период">
-          <option value="development">Разработка</option>
-          <option value="validation">Валидация</option>
-          <option value="final" selected>Контроль</option></select
+          <option value="development">E01 · Разработка</option>
+          <option value="validation">E01 · Валидация</option>
+          <option value="final">E01 · Контроль</option>
+          <option value="e02">E02 · Издержки</option>
+          <option value="e03">E03 · Модель</option>
+          <option value="e04">E04 · Срок сделки</option>
+          <option value="e05" selected>E05 · Диапазон</option></select
         ><select id="variant" aria-label="Стратегия"></select>
       </div>
     </div>
     <section id="view"></section>
     <footer>
-      Архив 2025 года · Котировки не обновляются · Время журнала по Москве · 1
+      Архив 2025–2026 · Котировки не обновляются · Время журнала по Москве · 1
       USDT = <span id="fx"></span> ₽ условно
     </footer>
   </main>
@@ -357,6 +361,11 @@
       view = $("view");
     const names = {
       base: "Пробой",
+      cost_gate: "Фильтр издержек",
+      model: "Модель",
+      "4h": "Пробой · 4 ч",
+      "12h": "Пробой · 12 ч",
+      range: "Возврат в диапазон",
       volume: "Объём",
       funding: "Финансирование",
       trend: "Тренд",
@@ -379,7 +388,7 @@
       daily: "Лимит дня",
       weekly: "Лимит недели",
       target: "Цель",
-      timeout: "4 часа",
+      timeout: "По времени",
       stop: "Стоп",
       halt: "Просадка",
       end: "Конец периода",
@@ -413,9 +422,19 @@
       names[k.split("-")[0]] + (k.endsWith("2x") ? " · 2× скольжение" : "");
     const start = 20000 / data.fx;
     $("fx").textContent = data.fx;
-    for (const key of Object.keys(data.periods.final.results))
-      variant.add(new Option(label(key), key));
-    variant.value = "base-1x";
+    function setVariants() {
+      variant.replaceChildren();
+      for (const key of Object.keys(data.periods[period.value].results))
+        variant.add(new Option(label(key), key));
+      variant.value =
+        {
+          e02: "cost_gate-1x",
+          e03: "model-1x",
+          e04: "12h-1x",
+          e05: "range-1x",
+        }[period.value] || "base-1x";
+    }
+    setVariants();
     let tab = 0,
       page = 0,
       kind = "",
@@ -445,7 +464,8 @@
         "Данные и расходы",
       ][tab];
       $("subtitle").textContent =
-        "E01.2 · Binance USDⓈ-M · " +
+        (report.protocol ? "E01.2" : period.value.toUpperCase()) +
+        " · Binance USDⓈ-M · " +
         date(report.start) +
         " — " +
         date(report.end_exclusive - 1);
@@ -519,6 +539,12 @@
       } else if (tab === 1) {
         view.innerHTML =
           '<div class="card"><h2>Результаты после торговых затрат</h2>' +
+          '<p class="muted">Удержание · фактические позиции ' +
+          report.results["hold-1x"].events
+            .filter((e) => e[1] === "entry")
+            .map((e) => e[2])
+            .join(", ") +
+          "</p>" +
           table(
             [
               "Вариант",
@@ -544,7 +570,11 @@
                 "</td><td>" +
                 money(a.return_pct) +
                 "%</td><td>" +
-                money(a.return_pct - report.results["base-1x"].return_pct) +
+                money(
+                  a.return_pct -
+                    (report.results["base-1x"] || report.results["4h-1x"])
+                      .return_pct,
+                ) +
                 "</td><td>" +
                 fmt(100 * a.max_dd) +
                 "%</td><td>" +
@@ -598,10 +628,10 @@
         };
       } else {
         view.innerHTML =
-          '<div class="grid split"><div class="card"><h2>Качество архива за 2025 год</h2>' +
+          '<div class="grid split"><div class="card"><h2>Качество исходного архива</h2>' +
           table(
             ["Контракт", "Свечи 15 мин", "Ставки", "Пропуски", "Дубли"],
-            Object.entries(data.quality).map(
+            Object.entries(report.quality).map(
               ([s, q]) =>
                 "<tr><td>" +
                 s +
@@ -610,16 +640,26 @@
                 "</td><td>" +
                 q.funding +
                 "</td><td>" +
-                q.gaps +
+                (q.gaps ?? 0) +
                 "</td><td>" +
-                q.duplicates +
+                (q.duplicates ?? 0) +
                 "</td></tr>",
             ),
           ) +
-          '<p class="muted">Binance Data Vision · 108 файлов ZIP · SHA-256 проверены. Условия лотов и комиссии заданы моделью. Ставки привязаны к началу восьмичасового интервала.</p></div><div class="card"><h2>Затраты в USDT</h2>' +
+          '<p class="muted">Binance Data Vision · SHA-256 проверены. Условия лотов и комиссии заданы моделью. Ставки привязаны к началу восьмичасового интервала.</p>' +
+          (r.daily_interval
+            ? line(
+                "Средний результат за день, USDT",
+                r.daily_interval.map((v) => fmt(v, 3)).join(" … "),
+              ) +
+              "<small>Ориентировочный интервал 95% по закрытым сделкам до остановки. Повторная выборка блоками по 7 дней.</small>"
+            : "") +
+          '</div><div class="card"><h2>Затраты в USDT</h2>' +
+          line("До издержек", money(r.gross)) +
           line("Комиссии", fmt(r.fees)) +
           line("Спред и скольжение", fmt(r.execution_cost)) +
           line("Финансирование", money(r.funding)) +
+          line("Итог", money(r.net)) +
           line("API моделей", "0,00") +
           line("С учётом подписки", "Нет данных") +
           "</div></div>";
@@ -755,7 +795,14 @@
           scrollTo(0, 0);
         }),
     );
-    period.onchange = variant.onchange = () => {
+    period.onchange = () => {
+      setVariants();
+      kind = "";
+      asset = "";
+      page = 0;
+      render();
+    };
+    variant.onchange = () => {
       page = 0;
       render();
     };
