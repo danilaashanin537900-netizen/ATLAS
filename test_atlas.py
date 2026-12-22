@@ -344,3 +344,40 @@ class SnapshotTests(unittest.TestCase):
             db.execute("DELETE FROM events WHERE sequence=1")
             with self.assertRaises(ValueError):
                 check(db)
+
+
+class FeedSafety(unittest.TestCase):
+    def test_checkpoint_and_fresh_window(self):
+        import sqlite3
+        from contextlib import closing
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from stream import Feed
+
+        rows = sample(400)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "replay.db"
+            with closing(sqlite3.connect(path)) as db:
+                feed = Feed(db)
+                for bar in rows[:196]:
+                    state = feed.push("BTCUSDT", bar, bar.t + STEP)
+                self.assertEqual(state, "ready")
+            with closing(sqlite3.connect(path)) as db:
+                feed = Feed(db)
+
+                def push(i, delay=0):
+                    return feed.push("BTCUSDT", rows[i], rows[i].t + STEP + delay)
+
+                self.assertEqual(push(195), "duplicate_or_old")
+                self.assertEqual(push(197), "gap")
+                self.assertEqual(push(196), "duplicate_or_old")
+                self.assertEqual(push(198, 60001), "stale")
+                for i in range(199, 394):
+                    self.assertEqual(push(i), "warmup")
+                self.assertEqual(push(394), "ready")
+                with self.assertRaises(ValueError):
+                    push(395, -1)
+                self.assertEqual(
+                    db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 394
+                )
