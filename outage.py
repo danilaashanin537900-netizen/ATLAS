@@ -6,6 +6,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from inventory import Snapshot
 from market import STEP
 from rehearsal import InterruptedSubmission, PaperExecution
 
@@ -55,7 +56,48 @@ def exercise(path):
         orders.observe(
             client, 3, total, total, terminal=True, recovery=(generation, now + 2)
         )
-        if not orders.reconnect(generation, now + 2):
+        mismatches = {}
+        for i, (name, positions, stops, entries) in enumerate(
+            (
+                (
+                    "unknown",
+                    (("ETHUSDT", total), ("BTCUSDT", 1)),
+                    ((client, "ETHUSDT", -total),),
+                    (),
+                ),
+                ("missing_stop", (("ETHUSDT", total),), (), ()),
+                (
+                    "wrong_side",
+                    (("ETHUSDT", -total),),
+                    ((client, "ETHUSDT", -total),),
+                    (),
+                ),
+                (
+                    "extra_order",
+                    (("ETHUSDT", total),),
+                    ((client, "ETHUSDT", -total),),
+                    ("untracked",),
+                ),
+            ),
+            3,
+        ):
+            snapshot = Snapshot(generation, now + i, True, positions, stops, entries)
+            if orders.reconnect(generation, now + i, snapshot):
+                raise RuntimeError("Account discrepancy ignored")
+            mismatches[name] = json.loads(
+                db.execute(
+                    "SELECT issues FROM account_checks ORDER BY id DESC LIMIT 1"
+                ).fetchone()[0]
+            )
+        confirmed = Snapshot(
+            generation,
+            now + 7,
+            True,
+            (("ETHUSDT", total),),
+            ((client, "ETHUSDT", -total),),
+            (),
+        )
+        if not orders.reconnect(generation, now + 7, confirmed):
             raise RuntimeError("Verified recovery failed")
         if orders.plan(client, "ETHUSDT", 10) != "lookup":
             raise RuntimeError("Duplicate submission")
@@ -67,6 +109,7 @@ def exercise(path):
         if submissions != 1 or orders.plan("next", "SOLUSDT", 3) != "submit":
             raise RuntimeError("Unexpected post-recovery state")
         return {
+            "discrepancies": mismatches,
             "outage_hours": 6,
             "blocked_attempts": blocked,
             "original_submits": submissions,

@@ -54,9 +54,9 @@ class PaperExecution:
         ).fetchone()
         return decision == ("signal", side, t)
 
-    def open(self, symbol, t, lots):
+    def open(self, symbol, t, lots, side=1):
         client = f"{symbol}-{t}"
-        outcome = self.orders.plan(client, symbol, lots)
+        outcome = self.orders.plan(client, symbol, lots, side)
         if outcome == "blocked":
             return 0, False
         if outcome == "submit":

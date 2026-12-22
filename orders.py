@@ -1,7 +1,10 @@
 """Offline demo order reconciliation, all quantities in integer lot steps."""
 
+import json
 import sqlite3
 from contextlib import closing
+
+from inventory import compare
 
 SNAPSHOT_TTL_MS = 60_000
 
@@ -28,7 +31,19 @@ class Orders:
             generation INTEGER, client_id TEXT, checked_ms INTEGER,
             PRIMARY KEY(generation,client_id)
         );
+        CREATE TABLE IF NOT EXISTS account_checks(
+            id INTEGER PRIMARY KEY, generation INTEGER, checked_ms INTEGER,
+            captured_ms INTEGER, issues TEXT NOT NULL
+        );
         """)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if "side" not in {
+                row[1] for row in db.execute("PRAGMA table_info(intents)")
+            }:
+                db.execute(
+                    "ALTER TABLE intents ADD COLUMN side INTEGER CHECK(side IN (-1,1))"
+                )
 
     def disconnect(self, now):
         """Fence every open order, including protected positions, on loss of contact."""
@@ -67,7 +82,7 @@ class Orders:
             )
         ]
 
-    def reconnect(self, generation, now):
+    def reconnect(self, generation, now, snapshot=None):
         """Release only after every affected order is terminal and exposure reconciles."""
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
@@ -76,7 +91,22 @@ class Orders:
             ).fetchone()
             if not row or row[0] != generation or type(now) is not int or now < row[1]:
                 raise ValueError("Invalid recovery generation or time")
+            issues = compare(self.db, snapshot, generation, now, SNAPSHOT_TTL_MS)
             if self.pending(generation, now):
+                issues.append("pending_orders")
+            captured = None
+            if (
+                snapshot
+                and snapshot.generation == generation
+                and type(snapshot.captured_ms) is int
+                and 0 <= snapshot.captured_ms <= now
+            ):
+                captured = snapshot.captured_ms
+            self.db.execute(
+                "INSERT INTO account_checks(generation,checked_ms,captured_ms,issues) VALUES(?,?,?,?)",
+                (generation, now, captured, json.dumps(issues)),
+            )
+            if issues:
                 return False
             self.db.execute(
                 "UPDATE outages_orders SET restored_ms=? WHERE generation=?",
@@ -84,16 +114,18 @@ class Orders:
             )
             return True
 
-    def plan(self, client_id, symbol, lots):
+    def plan(self, client_id, symbol, lots, side=1):
+        if type(side) is not int or side not in (-1, 1):
+            raise ValueError("Invalid direction")
         if not client_id or not symbol or type(lots) is not int or lots < 1:
             raise ValueError("Invalid intent")
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             existing = self.db.execute(
-                "SELECT symbol,lots FROM intents WHERE client_id=?", (client_id,)
+                "SELECT symbol,lots,side FROM intents WHERE client_id=?", (client_id,)
             ).fetchone()
             if existing:
-                if existing != (symbol, lots):
+                if existing != (symbol, lots, side):
                     raise ValueError("Client ID collision")
                 return "lookup"
             if self.db.execute(
@@ -106,8 +138,8 @@ class Orders:
             ).fetchone():
                 return "blocked"
             self.db.execute(
-                "INSERT INTO intents(client_id,symbol,lots) VALUES(?,?,?)",
-                (client_id, symbol, lots),
+                "INSERT INTO intents(client_id,symbol,lots,side) VALUES(?,?,?,?)",
+                (client_id, symbol, lots, side),
             )
             self.db.execute(
                 "INSERT INTO actions VALUES(?,-1,'submit',?)", (client_id, lots)

@@ -1,4 +1,18 @@
 {
+  "discrepancies": {
+    "unknown": [
+      "unknown_position:BTCUSDT"
+    ],
+    "missing_stop": [
+      "missing_stop:ETHUSDT-1795449600000"
+    ],
+    "wrong_side": [
+      "mismatched_position:ETHUSDT"
+    ],
+    "extra_order": [
+      "unsettled_entries"
+    ]
+  },
   "outage_hours": 6,
   "blocked_attempts": 24,
   "original_submits": 1,

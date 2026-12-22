@@ -1,6 +1,7 @@
 import unittest
 
 from engine import signal, simulate
+from inventory import Snapshot
 from market import START, STEP, SYMBOLS, Bar, synthetic, validate
 
 
@@ -610,7 +611,15 @@ class OutageTests(unittest.TestCase):
             orders.observe("BTC", 2, 5, 4, 1)
             self.assertFalse(orders.reconnect(first, later))
             orders.observe("BTC", 2, 5, 4, 1, recovery=(first, later))
-            self.assertTrue(orders.reconnect(first, later))
+            snapshot = Snapshot(
+                first,
+                later,
+                True,
+                (("ETH", 5), ("BTC", 4)),
+                (("ETH", "ETH", -5), ("BTC", "BTC", -4)),
+                (),
+            )
+            self.assertTrue(orders.reconnect(first, later, snapshot))
             second = orders.disconnect(later + 1)
             with self.assertRaises(ValueError):
                 orders.observe("ETH", 1, 5, 5, recovery=(first, later + 2))
@@ -631,10 +640,104 @@ class OutageTests(unittest.TestCase):
             orders.observe("a", 1, 0, 0, recovery=(generation, 1))
             self.assertFalse(orders.reconnect(generation, 2))
             orders.observe("a", 2, 0, 0, terminal=True, recovery=(generation, 3))
-            self.assertTrue(orders.reconnect(generation, 4))
+            self.assertTrue(
+                orders.reconnect(
+                    generation, 4, Snapshot(generation, 4, True, (), (), ())
+                )
+            )
             orders.plan("b", "ETH", 2)
             generation = orders.disconnect(5)
             orders.observe("b", 1, 2, 0, stop_failed=True, recovery=(generation, 6))
             orders.observe("b", 2, 2, 0, 2, recovery=(generation, 7))
             self.assertFalse(orders.reconnect(generation, 8))
             self.assertEqual(orders.plan("c", "SOL", 5), "blocked")
+
+
+class AccountInventoryTests(unittest.TestCase):
+    def test_short_position_and_restart(self):
+        import sqlite3
+        from contextlib import closing
+        from dataclasses import replace
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from orders import Orders
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "reconcile.db"
+            with closing(sqlite3.connect(path)) as db:
+                orders = Orders(db)
+                orders.plan("a", "ETH", 5, side=-1)
+                orders.observe("a", 1, 5, 5)
+                generation = orders.disconnect(10)
+                orders.observe("a", 1, 5, 5, recovery=(generation, 11))
+                good = Snapshot(
+                    generation, 15, True, (("ETH", -5),), (("a", "ETH", 5),), ()
+                )
+                for bad in (
+                    None,
+                    replace(good, complete=False),
+                    replace(good, generation=99),
+                    replace(good, captured_ms=10),
+                    replace(good, captured_ms=16),
+                    replace(good, positions=()),
+                    replace(good, positions=(("ETH", -4),)),
+                    replace(good, positions=good.positions * 2),
+                    replace(good, stops=good.stops * 2),
+                    replace(good, stops=(("a", "ETH", -5),)),
+                    replace(good, stops=(("a", "ETH", 4),)),
+                    replace(good, stops=(("b", "ETH", 5),)),
+                    replace(good, open_entries=("unknown",)),
+                ):
+                    self.assertFalse(orders.reconnect(generation, 15, bad))
+            with closing(sqlite3.connect(path)) as db:
+                orders = Orders(db)
+                self.assertEqual(orders.plan("b", "BTC", 1), "blocked")
+                self.assertFalse(
+                    orders.reconnect(generation, 16, replace(good, captured_ms=14))
+                )
+                self.assertTrue(
+                    orders.reconnect(generation, 16, replace(good, captured_ms=16))
+                )
+                self.assertEqual(orders.plan("b", "BTC", 1), "submit")
+
+    def test_empty_book_requires_complete_snapshot(self):
+        import sqlite3
+        from contextlib import closing
+
+        from orders import Orders
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            orders = Orders(db)
+            g = orders.disconnect(0)
+            self.assertFalse(orders.reconnect(g, 1))
+            self.assertFalse(
+                orders.reconnect(g, 2, Snapshot(g, 2, True, (("BTC", 1),), (), ()))
+            )
+            self.assertFalse(
+                orders.reconnect(g, 70000, Snapshot(g, 3, True, (), (), ()))
+            )
+            self.assertTrue(
+                orders.reconnect(g, 70001, Snapshot(g, 70001, True, (), (), ()))
+            )
+
+    def test_legacy_direction_is_unknown(self):
+        import sqlite3
+        from contextlib import closing
+
+        from orders import Orders
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("""CREATE TABLE intents(client_id TEXT PRIMARY KEY, symbol TEXT,lots INTEGER,
+                    revision INTEGER, filled INTEGER, protected INTEGER,closed INTEGER,terminal INTEGER,frozen INTEGER)""")
+            db.execute("INSERT INTO intents VALUES ('a','BTC',1,1,1,1,0,1,0)")
+            orders = Orders(db)
+            g = orders.disconnect(0)
+            orders.observe("a", 1, 1, 1, recovery=(g, 1))
+            self.assertFalse(
+                orders.reconnect(
+                    g, 2, Snapshot(g, 2, True, (("BTC", 1),), (("a", "BTC", -1),), ())
+                )
+            )
+            orders.observe("a", 2, 1, 0, 1, recovery=(g, 3))
+            self.assertTrue(orders.reconnect(g, 4, Snapshot(g, 4, True, (), (), ())))
