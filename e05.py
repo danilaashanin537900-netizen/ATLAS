@@ -23,7 +23,15 @@ def hourly(rows, mode):
     fast = sum(window) / 20
     slow = sum(closes[:-1]) / 48
     prev, last = closes[-2:]
-    if mode == "pullback":
+    if mode == "breakout48":
+        previous_hours = rows[-196:-4]
+        if last > max(b.high for b in previous_hours):
+            side = 1
+        elif last < min(b.low for b in previous_hours):
+            side = -1
+        else:
+            return None
+    elif mode == "pullback":
         if prev <= fast < last and fast > slow:
             side = 1
         elif prev >= fast > last and fast < slow:
@@ -76,7 +84,7 @@ def load_periods(year, last_month, first_month=1):
 
 
 def trial(data, rules, name, stress=1):
-    custom = name in ("pullback", "range")
+    custom = name in ("pullback", "range", "breakout48")
     events, metrics = simulate(
         data,
         rules,

@@ -24,6 +24,60 @@ def replay(rows, symbols=SYMBOLS[:1], step=0.01, **kwargs):
 
 
 class Experiment(unittest.TestCase):
+    def test_two_day_breakout(self):
+        from e05 import hourly
+
+        rows = sample(196)
+        rows[0] = rows[0]._replace(high=105, low=95)
+        rows[-1] = rows[-1]._replace(high=107, low=93, close=105)
+        self.assertIsNone(hourly(rows, "breakout48"))
+        rows[-1] = rows[-1]._replace(close=106)
+        self.assertEqual(hourly(rows, "breakout48")[0], 1)
+        self.assertIsNone(hourly(rows[1:], "breakout48"))
+        self.assertIsNone(hourly(rows[1:] + [sample(197)[-1]], "breakout48"))
+        rows[-1] = rows[-1]._replace(close=95)
+        self.assertIsNone(hourly(rows, "breakout48"))
+        rows[-1] = rows[-1]._replace(close=94)
+        self.assertEqual(hourly(rows, "breakout48")[0], -1)
+
+    def test_two_day_entry_at_next_open(self):
+        from functools import partial
+
+        from e05 import hourly
+
+        rows = sample(200)
+        rows[195] = rows[195]._replace(high=106, close=105)
+        rows[196] = rows[196]._replace(open=104, high=106, close=105)
+        rule = partial(hourly, mode="breakout48")
+        for future in (90, 120):
+            rows[197] = rows[197]._replace(
+                high=max(101, future), low=min(99, future), close=future
+            )
+            events, _ = replay(rows, entry_rule=rule, max_bars=48)
+            entry = next(e for e in events if e["kind"] == "entry")
+            self.assertEqual(entry["bar_utc"], rows[196].t)
+            self.assertEqual(entry["quote"], 104)
+            self.assertEqual(entry["side"], 1)
+
+    def test_e06_criteria(self):
+        from e06 import score
+
+        pairs = [
+            {
+                "breakout48": {"net": 2, "return_pct": 1, "halted": False},
+                "range": {"net": 1 if i < 4 else 2},
+            }
+            for i in range(7)
+        ]
+        self.assertTrue(score(pairs)["passed"])
+        with self.assertRaises(ValueError):
+            score(pairs[:-1])
+        pairs[0]["range"]["net"] = 2
+        self.assertFalse(score(pairs)["passed"])
+        pairs[0]["range"]["net"] = 1
+        pairs[0]["breakout48"]["halted"] = True
+        self.assertFalse(score(pairs)["passed"])
+
     def test_quality(self):
         rules, rows = synthetic("BTCUSDT")
         validate("BTCUSDT", rules, rows)
