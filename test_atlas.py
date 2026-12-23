@@ -596,7 +596,7 @@ class OutageTests(unittest.TestCase):
         with closing(sqlite3.connect(":memory:")) as db:
             orders = Orders(db)
             for name in ("BTC", "ETH"):
-                orders.plan(name, name, 5)
+                orders.plan(name, name, 5, stop_price="90")
                 orders.observe(name, 1, 5, 5)
             first = orders.disconnect(100)
             self.assertEqual(first, orders.disconnect(101))
@@ -616,7 +616,7 @@ class OutageTests(unittest.TestCase):
                 later,
                 True,
                 (("ETH", 5), ("BTC", 4)),
-                (("ETH", "ETH", -5), ("BTC", "BTC", -4)),
+                (("ETH", "ETH", -5, "90", True), ("BTC", "BTC", -4, "90", True)),
                 (),
             )
             self.assertTrue(orders.reconnect(first, later, snapshot))
@@ -667,12 +667,17 @@ class AccountInventoryTests(unittest.TestCase):
             path = Path(folder) / "reconcile.db"
             with closing(sqlite3.connect(path)) as db:
                 orders = Orders(db)
-                orders.plan("a", "ETH", 5, side=-1)
+                orders.plan("a", "ETH", 5, side=-1, stop_price="110")
                 orders.observe("a", 1, 5, 5)
                 generation = orders.disconnect(10)
                 orders.observe("a", 1, 5, 5, recovery=(generation, 11))
                 good = Snapshot(
-                    generation, 15, True, (("ETH", -5),), (("a", "ETH", 5),), ()
+                    generation,
+                    15,
+                    True,
+                    (("ETH", -5),),
+                    (("a", "ETH", 5, "110.00", True),),
+                    (),
                 )
                 for bad in (
                     None,
@@ -684,9 +689,9 @@ class AccountInventoryTests(unittest.TestCase):
                     replace(good, positions=(("ETH", -4),)),
                     replace(good, positions=good.positions * 2),
                     replace(good, stops=good.stops * 2),
-                    replace(good, stops=(("a", "ETH", -5),)),
-                    replace(good, stops=(("a", "ETH", 4),)),
-                    replace(good, stops=(("b", "ETH", 5),)),
+                    replace(good, stops=(("a", "ETH", -5, "110.00", True),)),
+                    replace(good, stops=(("a", "ETH", 4, "110.00", True),)),
+                    replace(good, stops=(("b", "ETH", 5, "110.00", True),)),
                     replace(good, open_entries=("unknown",)),
                 ):
                     self.assertFalse(orders.reconnect(generation, 15, bad))
@@ -741,3 +746,76 @@ class AccountInventoryTests(unittest.TestCase):
             )
             orders.observe("a", 2, 1, 0, 1, recovery=(g, 3))
             self.assertTrue(orders.reconnect(g, 4, Snapshot(g, 4, True, (), (), ())))
+
+
+class PagedProtection(unittest.TestCase):
+    def test_broken_chains(self):
+        from dataclasses import replace
+
+        from inventory import Page, assemble
+
+        first = Page(1, 10, "s", None, "p2", (("ETH", 5),), (), ())
+        last = Page(1, 10, "s", "p2", None, (), (("a", "ETH", -5, "10", True),), ())
+        self.assertFalse(assemble([first]).complete)
+        self.assertTrue(assemble([first, last]).complete)
+        for pages in (
+            [],
+            [last],
+            [first, first],
+            [first, last, last],
+            [first, replace(last, snapshot_id="other")],
+            [first, replace(last, captured_ms=11)],
+            [first, replace(last, generation=2)],
+            [first, replace(last, cursor="p3")],
+        ):
+            with self.assertRaises(ValueError):
+                assemble(pages)
+
+    def test_exact_price_and_flag(self):
+        import sqlite3
+        from contextlib import closing
+
+        from orders import Orders
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            orders = Orders(db)
+            orders.plan("a", "BTC", 3, stop_price="123.400")
+            with self.assertRaises(ValueError):
+                orders.plan("a", "BTC", 3, stop_price="123.401")
+            g = orders.disconnect(1)
+            orders.observe("a", 1, 3, 3, recovery=(g, 2))
+            for price, flag in (
+                ("123.400000000000001", True),
+                ("NaN", True),
+                ("123.40", 1),
+                ("123.4", False),
+                ("-1", True),
+            ):
+                self.assertFalse(
+                    orders.reconnect(
+                        g,
+                        3,
+                        Snapshot(
+                            g,
+                            3,
+                            True,
+                            (("BTC", 3),),
+                            (("a", "BTC", -3, price, flag),),
+                            (),
+                        ),
+                    )
+                )
+            self.assertTrue(
+                orders.reconnect(
+                    g,
+                    4,
+                    Snapshot(
+                        g,
+                        4,
+                        True,
+                        (("BTC", 3),),
+                        (("a", "BTC", -3, "123.4", True),),
+                        (),
+                    ),
+                )
+            )

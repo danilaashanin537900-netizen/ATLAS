@@ -11,6 +11,16 @@
     ],
     "extra_order": [
       "unsettled_entries"
+    ],
+    "price": [
+      "wrong_trigger:ETHUSDT-1795449600000",
+      "mismatched_stop:ETHUSDT-1795449600000"
+    ],
+    "reduce_only": [
+      "not_reduce_only:ETHUSDT-1795449600000"
+    ],
+    "truncated": [
+      "partial_snapshot"
     ]
   },
   "outage_hours": 6,

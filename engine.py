@@ -233,7 +233,7 @@ def simulate(
             failed = False
             if execution is not None:
                 lots = round(qty / step)
-                filled, failed = execution.open(s, t, lots, side)
+                filled, failed = execution.open(s, t, lots, side, stop_price=stop)
                 if not filled:
                     log("reject", s, reason="blocked", **context)
                     continue

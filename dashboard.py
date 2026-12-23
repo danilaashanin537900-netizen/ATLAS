@@ -70,7 +70,10 @@ def collect(source=None):
 
 
 def build(source=None):
-    data = json.dumps(collect(source), separators=(",", ":"), allow_nan=False).replace(
+    payload = collect(source)
+    for name in ("outage", "rehearsal"):
+        payload[name] = json.loads((REPORTS.parent / f"{name}.json").read_text())
+    data = json.dumps(payload, separators=(",", ":"), allow_nan=False).replace(
         "<", r"\u003c"
     )
     html = Path("panel.html").read_text().replace("ATLAS_REPORT_DATA", data)

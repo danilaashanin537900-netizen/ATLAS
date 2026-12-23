@@ -4,7 +4,7 @@ import json
 import sqlite3
 from contextlib import closing
 
-from inventory import compare
+from inventory import compare, trigger
 
 SNAPSHOT_TTL_MS = 60_000
 
@@ -44,6 +44,11 @@ class Orders:
                 db.execute(
                     "ALTER TABLE intents ADD COLUMN side INTEGER CHECK(side IN (-1,1))"
                 )
+
+            if "stop_price" not in {
+                row[1] for row in db.execute("PRAGMA table_info(intents)")
+            }:
+                db.execute("ALTER TABLE intents ADD COLUMN stop_price TEXT")
 
     def disconnect(self, now):
         """Fence every open order, including protected positions, on loss of contact."""
@@ -114,7 +119,8 @@ class Orders:
             )
             return True
 
-    def plan(self, client_id, symbol, lots, side=1):
+    def plan(self, client_id, symbol, lots, side=1, stop_price=None):
+        price = trigger(stop_price) if stop_price is not None else None
         if type(side) is not int or side not in (-1, 1):
             raise ValueError("Invalid direction")
         if not client_id or not symbol or type(lots) is not int or lots < 1:
@@ -122,10 +128,14 @@ class Orders:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             existing = self.db.execute(
-                "SELECT symbol,lots,side FROM intents WHERE client_id=?", (client_id,)
+                "SELECT symbol,lots,side,stop_price FROM intents WHERE client_id=?",
+                (client_id,),
             ).fetchone()
             if existing:
-                if existing != (symbol, lots, side):
+                if existing[:3] != (symbol, lots, side) or (
+                    price is not None
+                    and (existing[3] is None or trigger(existing[3]) != price)
+                ):
                     raise ValueError("Client ID collision")
                 return "lookup"
             if self.db.execute(
@@ -138,8 +148,14 @@ class Orders:
             ).fetchone():
                 return "blocked"
             self.db.execute(
-                "INSERT INTO intents(client_id,symbol,lots,side) VALUES(?,?,?,?)",
-                (client_id, symbol, lots, side),
+                "INSERT INTO intents(client_id,symbol,lots,side,stop_price) VALUES(?,?,?,?,?)",
+                (
+                    client_id,
+                    symbol,
+                    lots,
+                    side,
+                    str(price) if price is not None else None,
+                ),
             )
             self.db.execute(
                 "INSERT INTO actions VALUES(?,-1,'submit',?)", (client_id, lots)

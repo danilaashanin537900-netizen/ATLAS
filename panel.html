@@ -324,7 +324,7 @@
       </div>
       <nav>
         <button class="on">Обзор</button><button>Исследования</button
-        ><button>Журнал</button><button>Данные</button>
+        ><button>Журнал</button><button>Данные</button><button>Защита</button>
       </nav>
       <span class="badge">● &nbsp; Исторический тест</span>
     </div>
@@ -452,6 +452,56 @@
       "</span><b>" +
       value +
       "</b></div>";
+    function renderSafety() {
+      const { rehearsal: r, outage: o } = data;
+      $("subtitle").textContent =
+        "Локальный эмулятор · " + date(r.start) + " — " + date(r.end - 1);
+      const issues = {
+        unknown: "Неизвестная позиция",
+        missing_stop: "Отсутствует защитный стоп",
+        wrong_side: "Неверная сторона позиции",
+        extra_order: "Посторонняя заявка",
+        price: "Цена срабатывания отличается",
+        reduce_only: "Стоп может увеличить позицию",
+        truncated: "Получена только часть страниц",
+      };
+      const cases = Object.keys(o.discrepancies)
+        .map((k) =>
+          line(
+            issues[k] || "Ошибка сверки",
+            '<span class="green">Вход запрещён</span>',
+          ),
+        )
+        .join("");
+      const identical =
+        r.normal.metrics.journal_sha256 === r.restart.metrics.journal_sha256;
+      view.innerHTML =
+        '<div class="grid split"><div class="card"><h2>Сверка при восстановлении</h2>' +
+        cases +
+        '</div><div class="card"><h2>Обрыв на ' +
+        o.outage_hours +
+        " ч</h2>" +
+        line("Заблокировано попыток", o.blocked_attempts) +
+        line("Отправок исходной заявки", o.original_submits) +
+        line(
+          "Защита, лоты",
+          o.first_protection[0][1] + " → " + o.adjustment[0][1],
+        ) +
+        line("Закрыто лотов", o.closed_lots) +
+        line(
+          "После полной сверки",
+          o.new_entry_allowed ? "Вход разрешён" : "Блокировка",
+        ) +
+        '</div></div><div class="card"><h2>Проверка исполнения на архиве</h2>' +
+        line(
+          "Журналы до и после перезапуска",
+          identical ? "Совпадают" : "Расхождение",
+        ) +
+        line("Виртуальных входов", r.normal.actions.submit) +
+        line("Блокировок после отказа стопа", r.failure.reasons.blocked) +
+        line("Пропущено при задержке данных", r.delayed.reasons.feed) +
+        "</div>";
+    }
     function render() {
       const report = data.periods[period.value],
         r = report.results[variant.value],
@@ -462,7 +512,13 @@
         "Сравнение стратегий",
         "Журнал событий",
         "Данные и расходы",
+        "Проверка защиты",
       ][tab];
+      period.parentElement.hidden = tab === 4;
+      if (tab === 4) {
+        renderSafety();
+        return;
+      }
       $("subtitle").textContent =
         (report.protocol ? "E01.2" : period.value.toUpperCase()) +
         " · Binance USDⓈ-M · " +
