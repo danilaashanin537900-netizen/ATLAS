@@ -1,5 +1,6 @@
 """Offline, deterministic feed-to-execution rehearsal on a fixed market archive."""
 
+import argparse
 import json
 import sqlite3
 from contextlib import closing
@@ -155,7 +156,15 @@ def exercise(path, data, rules, *, restart=False, **options):
         }
 
 
-def run():
+def annotate(events, feed):
+    return [
+        {"symbol": e["symbol"], "at": e["bar_utc"], "news": feed.context(e["bar_utc"])}
+        for e in events
+        if e["kind"] == "entry"
+    ]
+
+
+def run(with_news=False):
     data, rules = {}, {}
     for s in SYMBOLS:
         rules[s], rows = history(s, 2026, 11)
@@ -169,6 +178,15 @@ def run():
         )
         if digest(baseline) != normal["metrics"]["journal_sha256"]:
             raise ValueError("Feed adapter changed baseline fills")
+        if with_news:
+            from news import News
+
+            with closing(sqlite3.connect("data/news.sqlite3")) as db:
+                context = annotate(baseline, News(db))
+            Path("runs").mkdir(exist_ok=True)
+            Path("runs/news-rehearsal.json").write_text(
+                json.dumps(context, indent=2) + "\n"
+            )
         restarted = exercise(root / "restart", data, rules, restart=True)
         if (
             restarted["metrics"] != normal["metrics"]
@@ -203,4 +221,6 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--news", action="store_true")
+    run(parser.parse_args().news)
