@@ -6,3 +6,12 @@ runs/
 graphify-out/
 dist/
 .venv-news/
+
+# Local handoff notes, development caches and Windows metadata
+/SESSION.md
+.ruff_cache/
+.pytest_cache/
+*.py[cod]
+Thumbs.db
+Desktop.ini
+/ATLAS-News-Windows.zip
